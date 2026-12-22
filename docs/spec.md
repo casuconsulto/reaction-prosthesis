@@ -152,6 +152,18 @@ canonicals with thumbnails and suggested labels for oz's eyeball.
 correction capture is the next slice; v1 ratification is eyeball +
 note misses. collection outputs stay unpublished.
 
+full run dec 22 2026: 101 batches, 3,602/3,602 canonicals
+classified, 0 batch failures (503 demand spikes absorbed by
+backoff; two process kills mid-run resumed cleanly from persisted
+batches), model gemini-2.5-flash throughout, ~603k tokens total.
+kind split: filled-instance 1,784 / reaction-face 1,665 / other
+124 / template 29 — the archive is overwhelmingly finished
+reactions, almost no blank templates, so slot-filling applies to a
+small slice and retrieval quality is the game. confidence runs hot
+(mean 0.93, min bucket 0.7–0.8, none under 0.5): treat it as a
+relative ranking, not a probability; `ratify.html` therefore also
+surfaces the lowest-confidence 60.
+
 ## owed / open
 
 - oz eyeball on phone (390px layout, clipboard paste into a real

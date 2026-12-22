@@ -474,6 +474,14 @@ def write_ratify(collection, classified, sample_n=60, seed=20261222):
     low = [a for a in canonicals if a["confidence"] < 0.5]
     sample_ids = {a["id"] for a in sample}
     low = [a for a in low if a["id"] not in sample_ids]
+    # model confidence runs hot (pilot/full-run min ~0.7); when nothing
+    # is under the threshold, surface the lowest-confidence 60 instead
+    # so the correction queue is never empty by construction.
+    lowest = []
+    if not low:
+        lowest = [a for a in sorted(canonicals,
+                                    key=lambda a: a["confidence"])
+                  if a["id"] not in sample_ids][:60]
 
     def card(a):
         labels = " · ".join([
@@ -512,6 +520,8 @@ def write_ratify(collection, classified, sample_n=60, seed=20261222):
         "slice — note misses in chat for now.</p>"
         + section("random sample", sample)
         + section("low confidence (<0.5)", low)
+        + (section("lowest confidence (model confidence runs hot; "
+                   "these are the least sure)", lowest) if lowest else "")
         + "</body>"
     )
     (collection / "ratify.html").write_text(page)
