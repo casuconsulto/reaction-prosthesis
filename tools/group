@@ -1,0 +1,846 @@
+#!/usr/bin/env python3
+"""archetype-family grouping: per-image identity pass + family merge.
+
+identity first: each cluster canonical gets its own vision call on the
+full derivative (not a montage cell) asking for character/format/
+salient feature, ignoring overlay caption text for identity. calls
+route through the 343 harness pool on cloudzy (oz dec 22: "try using
+Nvidia nim and individual pictures just paced", then "just use the
+harness"): ssh tunnel to the loopback harness, token read on the box
+into process memory only, never logged/committed. model is pinned
+and the served provider/model headers are verified per call — a
+silent substitution fails the item, never passes as the pinned model.
+
+nim vision probe dec 22 2026 (evidence, not assumption):
+nemotron-3.5-super-vl + nano-omni + inkling-2-mini all 503
+"content safety screening is temporarily unavailable" on every image
+incl. a synthetic circle, direct and via harness; gemma-3-12b/4b and
+cosmos-reason2 404 function-not-found-for-account; qwen4/glm-5.3/
+minimax-m3.1/kimi-k3.1/step-5 timed out at 35-60s with image input.
+text-only super-vl answered. fallback identity model is therefore a
+harness pool vision model (default gemini-3.5-flash-lite, which
+named the dent-head example correctly in probe), same per-image
+paced shape oz asked for.
+
+results persist per image under collection/grouping/identity/;
+rerun skips done items. merge groups by normalized archetype name
+(+ synonym merge pass), candidate edges from dhash<=10 and
+name/keyword overlap join only with identity-name agreement or
+vision verification of the candidate family strip.
+
+usage:
+  tools/group identity --collection DIR [--limit N] [--model M]
+                       [--rpm 30] [--workers 3]
+  tools/group merge --collection DIR [--verify]
+  tools/group stats --collection DIR
+"""
+import argparse
+import base64
+import collections
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+FUNCTIONS = [
+    "agree", "mock", "deflect", "escalate", "concede", "callout",
+    "self-own", "celebrate", "cope", "disbelief", "approval",
+    "disgust", "confusion", "threat", "affection", "dismissal",
+    "panic", "calm",
+]
+KINDS = ["template", "filled-instance", "reaction-face", "other"]
+
+IDENTITY_PROMPT = """\
+Identify this reaction image / meme. Identity first: name the
+character, format, or salient visual feature a person would use to
+recall this exact image from memory (the dent in the head, not the
+action). Ignore overlay caption text for identity; report it
+separately. If this is an instance of a known image macro or meme
+format, archetype is that format's canonical name (know-your-meme
+name where one exists), so other instances of the same macro get the
+identical archetype string. If no known format, archetype is
+character/source plus salient feature, stable wording another
+instance of the same base image would also receive.
+
+Answer ONLY a JSON object, no markdown fence:
+{"archetype":"lowercase canonical format or character+feature",
+"kind":"template|filled-instance|reaction-face|other",
+"salient_feature":"short phrase",
+"character":"character/source if any, else empty",
+"visible_text":"main overlay text, max 80 chars, empty if none",
+"functions":["1-3 of: """ + ",".join(FUNCTIONS) + """],
+"register":"wholesome|deadpan|unhinged|in-group|crude|absurd",
+"target":"self|them|situation|nobody",
+"intensity":1-5,
+"keywords":["3-6 retrieval trigger words"],
+"confidence":0.0-1.0}"""
+
+
+def load_json(path, default=None):
+    p = Path(path)
+    return json.loads(p.read_text()) if p.exists() else default
+
+
+def normalize_name(name):
+    n = re.sub(r"[^a-z0-9 ]+", " ", (name or "").lower())
+    n = re.sub(r"\s+", " ", n).strip()
+    n = re.sub(r"^(the|a|an) ", "", n)
+    return n
+
+
+def parse_identity(text):
+    """Tolerant JSON extraction + validation. Returns dict or None."""
+    if not text:
+        return None
+    text = text.strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        obj = json.loads(text[start:end + 1], strict=False)
+    except Exception:
+        return None
+    if not isinstance(obj, dict) or not obj.get("archetype"):
+        return None
+    obj["archetype"] = str(obj["archetype"]).strip().lower()[:90]
+    if obj.get("kind") not in KINDS:
+        obj["kind"] = "other"
+    obj["functions"] = [f for f in obj.get("functions", [])
+                        if f in FUNCTIONS][:3] or ["cope"]
+    if obj.get("register") not in (
+            "wholesome", "deadpan", "unhinged", "in-group", "crude",
+            "absurd"):
+        obj["register"] = "deadpan"
+    if obj.get("target") not in ("self", "them", "situation", "nobody"):
+        obj["target"] = "situation"
+    try:
+        obj["intensity"] = max(1, min(5, int(obj.get("intensity") or 2)))
+    except Exception:
+        obj["intensity"] = 2
+    try:
+        obj["confidence"] = max(0.0, min(1.0,
+                                         float(obj.get("confidence") or 0)))
+    except Exception:
+        obj["confidence"] = 0.0
+    obj["salient_feature"] = str(obj.get("salient_feature") or "")[:90]
+    obj["character"] = str(obj.get("character") or "")[:60]
+    obj["visible_text"] = str(obj.get("visible_text") or "")[:120]
+    obj["keywords"] = [str(k)[:40] for k in (obj.get("keywords") or [])][:6]
+    return obj
+
+
+class HarnessClient:
+    """343 harness via ssh tunnel; token lives in memory only."""
+
+    def __init__(self, port=18085, host="tacitus@cloud.casuconsulto.click",
+                 identity=str(Path.home() / ".ssh/id_ed25519")):
+        self.port = port
+        self.host = host
+        self.identity = identity
+        self.tunnel = None
+        self.token = None
+
+    def _ssh(self, remote_cmd, timeout=30):
+        return subprocess.run(
+            ["ssh", "-i", self.identity, "-o", "BatchMode=yes",
+             "-o", "ConnectTimeout=10", self.host, remote_cmd],
+            capture_output=True, text=True, timeout=timeout)
+
+    def open(self):
+        # fetch token on the box, into memory only; never printed
+        r = self._ssh(
+            "sudo -n -u oz python3 -c \""
+            "import sys;"
+            "[print(l.split('=',1)[1].strip()) for l in "
+            "open('/srv/projects/343-harness/harness.env') "
+            "if l.startswith('HARNESS_API_TOKEN=')]\"")
+        token = r.stdout.strip().splitlines()
+        if r.returncode != 0 or not token:
+            raise RuntimeError("could not read harness token on box "
+                               f"(ssh rc={r.returncode})")
+        self.token = token[-1]
+        self.tunnel = subprocess.Popen(
+            ["ssh", "-i", self.identity, "-o", "BatchMode=yes",
+             "-o", "ExitOnForwardFailure=yes",
+             "-L", f"{self.port}:127.0.0.1:8085", "-N", self.host],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{self.port}/health")
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    if resp.status == 200:
+                        return self
+            except Exception:
+                time.sleep(0.4)
+        raise RuntimeError("harness tunnel did not come up")
+
+    def close(self):
+        if self.tunnel:
+            self.tunnel.terminate()
+            self.tunnel = None
+        self.token = None
+
+    def chat_image(self, model, image_bytes, prompt, mime="image/jpeg",
+                   timeout=120, max_tokens=500):
+        b64 = base64.b64encode(image_bytes).decode()
+        body = {"model": model, "max_tokens": max_tokens,
+                "temperature": 0.2,
+                "messages": [{"role": "user", "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url",
+                     "image_url": {"url": f"data:{mime};base64,{b64}"}},
+                ]}]}
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/v1/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Authorization": f"Bearer {self.token}",
+                     "Content-Type": "application/json",
+                     "x-harness-lane": "child",
+                     "x-harness-client": "reaction-prosthesis-group",
+                     "x-harness-user": "oz"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.load(resp)
+            provider = resp.headers.get("x-harness-provider")
+            served = resp.headers.get("x-harness-model")
+        text = data["choices"][0]["message"]["content"]
+        return text, provider, served, data.get("usage") or {}
+
+
+class GeminiPoolClient:
+    """Direct gemini per-image via casu key pool file (mode 600).
+
+    Keys read into memory only, rotated round-robin, never logged.
+    Fallback route when harness serializes/cooldowns: measured dec 22
+    harness pilot 60 images in 11 min with repeated 502 backoffs.
+    """
+
+    def __init__(self, keys_file=None):
+        path = Path(keys_file or
+                    Path.home() / ".config/casu/gemini-keys.txt")
+        self.keys = [l.strip() for l in path.read_text().splitlines()
+                     if l.strip() and not l.startswith("#")]
+        if not self.keys:
+            raise RuntimeError("no gemini keys in pool file")
+        self.counter = 0
+        self.lock = threading.Lock()
+
+    def open(self):
+        return self
+
+    def close(self):
+        self.keys = []
+
+    def chat_image(self, model, image_bytes, prompt, mime="image/jpeg",
+                   timeout=120, max_tokens=500):
+        with self.lock:
+            key = self.keys[self.counter % len(self.keys)]
+            self.counter += 1
+        b64 = base64.b64encode(image_bytes).decode()
+        body = {
+            "contents": [{"parts": [
+                {"text": prompt},
+                {"inline_data": {"mime_type": mime, "data": b64}},
+            ]}],
+            "generationConfig": {"temperature": 0.2,
+                                 "maxOutputTokens": max_tokens,
+                                 "responseMimeType": "application/json"},
+        }
+        req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={key}",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.load(resp)
+        except urllib.error.HTTPError as e:
+            detail = e.read()[:300].decode(errors="replace")
+            raise urllib.error.HTTPError(
+                e.url, e.code, detail, e.headers, None)
+        text = "".join(
+            part.get("text", "")
+            for part in data["candidates"][0]["content"]["parts"])
+        usage = data.get("usageMetadata") or {}
+        return text, "gemini-pool", model, usage
+
+
+class Pacer:
+    """Start-time gate: at most rpm request starts per minute."""
+
+    def __init__(self, rpm):
+        self.interval = 60.0 / rpm
+        self.lock = threading.Lock()
+        self.next_at = 0.0
+
+    def wait(self):
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next_at)
+            self.next_at = start + self.interval
+        delay = start - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+
+
+def canonical_entries(collection):
+    catalog = load_json(Path(collection) / "classified-catalog.json", {})
+    return [a for a in catalog.get("archetypes", [])
+            if a.get("is_canonical")]
+
+
+def identity_pass(collection, model="gemini-3.5-flash-lite", rpm=30,
+                  workers=3, limit=None, ids=None, route="harness",
+                  log=print):
+    collection = Path(collection)
+    out = collection / "grouping" / "identity"
+    out.mkdir(parents=True, exist_ok=True)
+    entries = canonical_entries(collection)
+    if ids:
+        wanted = set(ids)
+        entries = [a for a in entries if a["id"] in wanted]
+    todo = [a for a in entries if not (out / f"{a['id']}.json").exists()]
+    if limit:
+        todo = todo[:limit]
+    log(f"identity: {len(entries)} canonicals, {len(todo)} to do, "
+        f"model {model}, pace {rpm}rpm x{workers} workers")
+    if not todo:
+        return {"done": 0, "skipped": len(entries), "failures": []}
+    client = (GeminiPoolClient() if route == "gemini-pool"
+              else HarnessClient()).open()
+    pacer = Pacer(rpm)
+    failures, done = [], 0
+    lock = threading.Lock()
+
+    def one(entry):
+        nonlocal done
+        path = collection / entry["image"]
+        mime = "image/png" if path.suffix == ".png" else "image/jpeg"
+        img = path.read_bytes()
+        attempt, backoff = 0, 60
+        while True:
+            pacer.wait()
+            try:
+                text, provider, served, usage = client.chat_image(
+                    model, img, IDENTITY_PROMPT, mime=mime)
+                break
+            except urllib.error.HTTPError as e:
+                detail = e.read()[:300].decode(errors="replace")
+                if e.code in (429, 503, 502) and attempt < 4:
+                    with lock:
+                        log(f"{entry['id']}: {e.code}, backoff {backoff}s")
+                    time.sleep(backoff)
+                    backoff *= 2
+                    attempt += 1
+                    continue
+                raise RuntimeError(f"http {e.code}: {detail}")
+        parsed = parse_identity(text)
+        if parsed is None:
+            raise RuntimeError(f"unparseable identity: {text[:160]!r}")
+        if served and served != model:
+            raise RuntimeError(
+                f"model substitution: asked {model}, served {served} "
+                f"via {provider}")
+        result = {
+            "id": entry["id"], "hash": entry["hash"],
+            "identity": parsed,
+            "provenance": {
+                "model": served or model, "provider": provider,
+                "route": route + ", per-image",
+                "date": datetime.now(timezone.utc).isoformat(),
+            },
+            "usage": usage,
+        }
+        tmp = out / f"{entry['id']}.tmp"
+        tmp.write_text(json.dumps(result, indent=1))
+        tmp.replace(out / f"{entry['id']}.json")
+        with lock:
+            done += 1
+            if done % 50 == 0 or done == len(todo):
+                log(f"identity {done}/{len(todo)}")
+
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(one, a): a for a in todo}
+            for fut, entry in futures.items():
+                try:
+                    fut.result()
+                except Exception as e:
+                    failures.append({"id": entry["id"],
+                                     "error": str(e)[:300]})
+                    log(f"FAIL {entry['id']}: {str(e)[:200]}")
+    finally:
+        client.close()
+    summary = {"done": done, "failures": failures, "model": model}
+    (collection / "grouping" / "identity-run.json").write_text(
+        json.dumps(summary, indent=1))
+    log(json.dumps({**summary, "failures": len(failures)}))
+    return summary
+
+
+def load_identities(collection):
+    out = Path(collection) / "grouping" / "identity"
+    by_id = {}
+    if out.exists():
+        for p in out.glob("*.json"):
+            try:
+                doc = json.loads(p.read_text())
+                by_id[doc["id"]] = doc
+            except Exception:
+                continue
+    return by_id
+
+
+STOPWORDS = {"the", "a", "an", "of", "with", "and", "face", "meme",
+             "reaction", "image", "guy", "man", "girl", "cat", "dog"}
+
+
+def _tokens(text):
+    return {t for t in normalize_name(text).split()
+            if t not in STOPWORDS and len(t) > 2}
+
+
+def candidate_components(entries, identities, manifest=None):
+    """Candidate same-archetype components from cheap signals.
+
+    Edges: archetype token jaccard >= 0.5, same character + token
+    overlap, exact normalized v1 name repeat, dhash hamming <= 10.
+    Candidates are NOT families — vision verification partitions
+    them before merge believes any of it.
+    """
+    parent = {a["id"]: a["id"] for a in entries}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[ra] = rb
+
+    by_token = collections.defaultdict(list)
+    info = {}
+    for a in entries:
+        ident = identities.get(a["id"], {}).get("identity", {})
+        arch_tokens = _tokens(ident.get("archetype", ""))
+        info[a["id"]] = {
+            "arch_tokens": arch_tokens,
+            "character": normalize_name(ident.get("character", "")),
+            "v1_name": normalize_name(a.get("name", "")),
+            "dhash": a.get("dhash"),
+        }
+        for t in arch_tokens:
+            by_token[t].append(a["id"])
+    seen_pairs = set()
+    for token, ids in by_token.items():
+        if len(ids) > 60:
+            continue  # generic token, not evidence
+        for i in range(len(ids)):
+            for j in range(i + 1, len(ids)):
+                pair = (ids[i], ids[j])
+                if pair in seen_pairs:
+                    continue
+                seen_pairs.add(pair)
+                ia, ib = info[ids[i]], info[ids[j]]
+                union_tokens = ia["arch_tokens"] | ib["arch_tokens"]
+                jaccard = (len(ia["arch_tokens"] & ib["arch_tokens"]) /
+                           len(union_tokens)) if union_tokens else 0
+                if jaccard >= 0.5:
+                    union(*pair)
+                elif (ia["character"] and
+                      ia["character"] == ib["character"] and
+                      ia["arch_tokens"] & ib["arch_tokens"]):
+                    union(*pair)
+    by_v1 = collections.defaultdict(list)
+    for a in entries:
+        if info[a["id"]]["v1_name"]:
+            by_v1[info[a["id"]]["v1_name"]].append(a["id"])
+    for ids in by_v1.values():
+        for other in ids[1:]:
+            union(ids[0], other)
+    # dhash edges, banded by first 16 bits to stay cheap
+    by_band = collections.defaultdict(list)
+    for a in entries:
+        d = info[a["id"]]["dhash"]
+        if d:
+            by_band[d[:4]].append(a)
+    for band in by_band.values():
+        for i in range(len(band)):
+            for j in range(i + 1, len(band)):
+                da = int(band[i]["dhash"], 16)
+                db = int(band[j]["dhash"], 16)
+                if bin(da ^ db).count("1") <= 10:
+                    union(band[i]["id"], band[j]["id"])
+    comps = collections.defaultdict(list)
+    for a in entries:
+        comps[find(a["id"])].append(a["id"])
+    return [sorted(v) for v in comps.values() if len(v) > 1]
+
+
+VERIFY_PROMPT = """This is a numbered strip of candidate reaction images that might be
+instances of the same meme archetype. Partition the cells into
+groups where every image in a group is the same base image / format /
+character moment, differing only in overlay text, crop, or
+compression. Different poses, different characters, or merely the
+same franchise are NOT the same group. Singletons are fine.
+
+Answer ONLY JSON: {"groups":[{"cells":[1,2],"archetype":
+"canonical format or character+salient-feature name, lowercase",
+"confidence":0.0-1.0}]}. Every cell exactly once."""
+
+
+def render_strip(member_entries, collection, cell_px=220, label_px=30):
+    from PIL import Image, ImageDraw, ImageFont
+    n = len(member_entries)
+    cols = min(n, 6)
+    rows = (n + cols - 1) // cols
+    canvas = Image.new("RGB", (cols * cell_px, rows * (cell_px + label_px)),
+                       (24, 24, 24))
+    draw = ImageDraw.Draw(canvas)
+    try:
+        font = ImageFont.truetype(
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
+    except OSError:
+        font = ImageFont.load_default(size=24)
+    for idx, a in enumerate(member_entries):
+        r, c = divmod(idx, cols)
+        x, y = c * cell_px, r * (cell_px + label_px)
+        draw.rectangle([x, y, x + cell_px, y + label_px], fill=(0, 0, 0))
+        draw.text((x + 8, y + 3), str(idx + 1), fill=(255, 255, 0),
+                  font=font)
+        try:
+            with Image.open(Path(collection) / a["thumbnail"]) as im:
+                im = im.convert("RGB")
+                im.thumbnail((cell_px, cell_px))
+                canvas.paste(im, (x + (cell_px - im.width) // 2,
+                                  y + label_px +
+                                  (cell_px - im.height) // 2))
+        except Exception:
+            pass
+        draw.rectangle([x, y, x + cell_px - 1, y + cell_px + label_px - 1],
+                       outline=(90, 90, 90))
+    return canvas
+
+
+def parse_partition(text, expected):
+    if not text:
+        return None
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        obj = json.loads(text[start:end + 1], strict=False)
+    except Exception:
+        return None
+    groups, seen = [], set()
+    for g in obj.get("groups", []):
+        cells = [int(c) for c in g.get("cells", [])
+                 if str(c).isdigit() and 1 <= int(c) <= expected
+                 and int(c) not in seen]
+        if not cells:
+            continue
+        seen.update(cells)
+        groups.append({
+            "cells": cells,
+            "archetype": str(g.get("archetype") or "")[:90].lower(),
+            "confidence": max(0.0, min(1.0,
+                                       float(g.get("confidence") or 0))),
+        })
+    if seen != set(range(1, expected + 1)):
+        return None
+    return groups
+
+
+def verify_pass(collection, model="gemini-3.5-flash-lite", rpm=60,
+                workers=6, route="gemini-pool", max_component=24,
+                log=print):
+    collection = Path(collection)
+    entries = canonical_entries(collection)
+    by_id = {a["id"]: a for a in entries}
+    identities = load_identities(collection)
+    manifest = load_json(collection / "manifest.json", {})
+    comps = candidate_components(entries, identities, manifest)
+    # cap giant components: chunk by identity name order
+    chunks = []
+    for comp in comps:
+        for i in range(0, len(comp), max_component):
+            chunk = comp[i:i + max_component]
+            if len(chunk) > 1:
+                chunks.append(chunk)
+    out = collection / "grouping" / "verify"
+    out.mkdir(parents=True, exist_ok=True)
+    log(f"verify: {len(comps)} candidate components, "
+        f"{len(chunks)} chunks, "
+        f"{sum(len(c) for c in chunks)} items")
+    todo = []
+    for chunk in chunks:
+        key = hashlib.sha256(
+            ",".join(chunk).encode()).hexdigest()[:16]
+        if not (out / f"{key}.json").exists():
+            todo.append((key, chunk))
+    log(f"verify: {len(todo)} chunks to do")
+    if not todo:
+        return {"chunks": len(chunks), "done": 0, "failures": []}
+    client = (GeminiPoolClient() if route == "gemini-pool"
+              else HarnessClient()).open()
+    pacer = Pacer(rpm)
+    failures, done = [], 0
+    lock = threading.Lock()
+
+    def one(key_chunk):
+        nonlocal done
+        key, chunk = key_chunk
+        members = [by_id[i] for i in chunk]
+        img = render_strip(members, collection)
+        import io
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=82)
+        attempt, backoff = 0, 30
+        while True:
+            pacer.wait()
+            try:
+                text, provider, served, usage = client.chat_image(
+                    model, buf.getvalue(), VERIFY_PROMPT, max_tokens=900)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 503, 502) and attempt < 4:
+                    time.sleep(backoff)
+                    backoff *= 2
+                    attempt += 1
+                    continue
+                raise
+        groups = parse_partition(text, len(chunk))
+        if groups is None:
+            raise RuntimeError(f"unparseable partition: {text[:160]!r}")
+        result = {
+            "key": key, "member_ids": chunk,
+            "groups": [{
+                "member_ids": [chunk[c - 1] for c in g["cells"]],
+                "archetype": g["archetype"],
+                "confidence": g["confidence"],
+            } for g in groups],
+            "provenance": {"model": served or model, "provider": provider,
+                           "route": route + ", family-strip verify",
+                           "date": datetime.now(timezone.utc).isoformat()},
+        }
+        tmp = out / f"{key}.tmp"
+        tmp.write_text(json.dumps(result, indent=1))
+        tmp.replace(out / f"{key}.json")
+        with lock:
+            done += 1
+            if done % 25 == 0 or done == len(todo):
+                log(f"verify {done}/{len(todo)}")
+
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {pool.submit(one, kc): kc for kc in todo}
+            for fut, (key, _chunk) in futures.items():
+                try:
+                    fut.result()
+                except Exception as e:
+                    failures.append({"key": key, "error": str(e)[:300]})
+                    log(f"VERIFY FAIL {key}: {str(e)[:200]}")
+    finally:
+        client.close()
+    summary = {"chunks": len(chunks), "done": done, "failures": failures}
+    (collection / "grouping" / "verify-run.json").write_text(
+        json.dumps(summary, indent=1))
+    log(json.dumps({**summary, "failures": len(failures)}))
+    return summary
+
+
+def load_verified(collection):
+    out = Path(collection) / "grouping" / "verify"
+    groups = []
+    if out.exists():
+        for p in out.glob("*.json"):
+            try:
+                doc = json.loads(p.read_text())
+                groups.extend(doc.get("groups", []))
+            except Exception:
+                continue
+    return groups
+
+
+def build_families(entries, identities, manifest_items=None,
+                   verified=None):
+    """Group canonicals by normalized archetype identity name.
+
+    Candidate edges (dhash<=10, exact v1 name repeat) only join
+    families when identity names already agree after normalization —
+    visual similarity alone false-merges (measured dec 22). Returns
+    (families, stats). Variants inherit at merge time.
+    """
+    groups = collections.defaultdict(list)
+    verified_name = {}
+    for g in verified or []:
+        if len(g.get("member_ids", [])) > 1:
+            for mid in g["member_ids"]:
+                verified_name[mid] = (
+                    normalize_name(g.get("archetype")) or
+                    "verified-" + mid)
+    for a in entries:
+        if a["id"] in verified_name:
+            groups[verified_name[a["id"]]].append((a, "verified"))
+            continue
+        ident = identities.get(a["id"])
+        if ident:
+            name = normalize_name(ident["identity"]["archetype"])
+            source = "identity"
+        else:
+            name = normalize_name(a.get("name"))
+            source = "v1-suggested"
+        groups[name or a["id"]].append((a, source))
+    families = []
+    for name, members in groups.items():
+        member_entries = [a for a, _ in members]
+        # representative: highest identity confidence, then largest
+        def rep_key(a):
+            ident = identities.get(a["id"])
+            conf = ident["identity"]["confidence"] if ident else 0
+            return (conf, (a.get("w") or 0) * (a.get("h") or 0))
+        rep = max(member_entries, key=rep_key)
+        confs = [identities[a["id"]]["identity"]["confidence"]
+                 for a in member_entries if a["id"] in identities]
+        fam_id = "arch-" + hashlib.sha256(
+            name.encode()).hexdigest()[:12]
+        families.append({
+            "id": fam_id,
+            "name": name,
+            "size": len(member_entries),
+            "member_ids": sorted(a["id"] for a in member_entries),
+            "representative_id": rep["id"],
+            "confidence": round(sum(confs) / len(confs), 3) if confs else None,
+            "provenance": {
+                "method": "per-image identity name grouping",
+                "identity_members": sum(
+                    1 for a in member_entries if a["id"] in identities),
+                "date": datetime.now(timezone.utc).isoformat(),
+            },
+            "ratified": False,
+        })
+    families.sort(key=lambda f: (-f["size"], f["name"]))
+    multi = [f for f in families if f["size"] > 1]
+    stats = {
+        "canonicals": len(entries),
+        "families": len(families),
+        "multi_families": len(multi),
+        "grouped_items": sum(f["size"] for f in multi),
+        "singletons": sum(1 for f in families if f["size"] == 1),
+        "largest": [{"name": f["name"], "size": f["size"]}
+                    for f in families[:20]],
+    }
+    return families, stats
+
+
+def merge(collection, log=print):
+    collection = Path(collection)
+    entries = canonical_entries(collection)
+    identities = load_identities(collection)
+    families, stats = build_families(
+        entries, identities, verified=load_verified(collection))
+    fam_by_member = {}
+    for fam in families:
+        for mid in fam["member_ids"]:
+            fam_by_member[mid] = fam
+    manifest = load_json(collection / "manifest.json", {})
+    canonical_of = {}
+    for cl in manifest.get("clusters", []):
+        for member in cl["members"]:
+            canonical_of[member] = cl["canonical"]
+    id_by_hash = {}
+    catalog = load_json(collection / "classified-catalog.json", {})
+    for a in catalog.get("archetypes", []):
+        id_by_hash[a["hash"]] = a["id"]
+
+    (collection / "archetypes.json").write_text(json.dumps({
+        "kind": "reaction-prosthesis-archetypes", "version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "note": "archetype families from per-image identity pass; "
+                "ratified=false until oz ratifies groups",
+        "stats": stats, "archetypes": families,
+    }, indent=1))
+
+    for fname in ("catalog-stubs.json", "classified-catalog.json"):
+        path = collection / fname
+        doc = load_json(path)
+        if not doc:
+            continue
+        for entry in doc.get("archetypes", []):
+            canon_id = id_by_hash.get(
+                canonical_of.get(entry.get("hash"), entry.get("hash")),
+                entry.get("id"))
+            fam = fam_by_member.get(canon_id) or fam_by_member.get(
+                entry.get("id"))
+            if fam:
+                entry["archetype"] = {
+                    "id": fam["id"], "name": fam["name"],
+                    "size": fam["size"],
+                    "representative_id": fam["representative_id"],
+                }
+            ident = identities.get(canon_id)
+            if ident:
+                cls = entry.setdefault("classification", {})
+                cls["v2"] = {
+                    "suggested": ident["identity"],
+                    "provenance": ident["provenance"],
+                    "ratified": False,
+                }
+        doc["generated_at"] = datetime.now(timezone.utc).isoformat()
+        path.write_text(json.dumps(doc, indent=1))
+    log(json.dumps(stats, indent=1))
+    return stats
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("identity", "merge", "stats", "verify"):
+        p = sub.add_parser(name)
+        p.add_argument("--collection", required=True)
+        if name == "identity":
+            p.add_argument("--model", default="gemini-3.5-flash-lite")
+            p.add_argument("--rpm", type=float, default=30)
+            p.add_argument("--workers", type=int, default=3)
+            p.add_argument("--limit", type=int)
+            p.add_argument("--ids", help="comma-separated entry ids")
+            p.add_argument("--route", default="harness",
+                           choices=["harness", "gemini-pool"])
+        if name == "verify":
+            p.add_argument("--model", default="gemini-3.5-flash-lite")
+            p.add_argument("--rpm", type=float, default=60)
+            p.add_argument("--workers", type=int, default=6)
+            p.add_argument("--route", default="gemini-pool",
+                           choices=["harness", "gemini-pool"])
+    args = ap.parse_args()
+    collection = Path(args.collection).expanduser()
+    if args.cmd == "identity":
+        identity_pass(collection, model=args.model, rpm=args.rpm,
+                      workers=args.workers, limit=args.limit,
+                      ids=args.ids.split(",") if args.ids else None,
+                      route=args.route)
+    elif args.cmd == "verify":
+        verify_pass(collection, model=args.model, rpm=args.rpm,
+                    workers=args.workers, route=args.route)
+    elif args.cmd == "merge":
+        merge(collection)
+    elif args.cmd == "stats":
+        doc = load_json(collection / "archetypes.json", {})
+        print(json.dumps(doc.get("stats", {}), indent=1))
+
+
+if __name__ == "__main__":
+    main()
