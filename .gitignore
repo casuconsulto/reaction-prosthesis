@@ -9,3 +9,4 @@
 /contact/
 /manifest.json
 /catalog-stubs.json
+__pycache__/
