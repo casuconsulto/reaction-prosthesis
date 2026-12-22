@@ -1,0 +1,2556 @@
+{
+ "version": 1,
+ "kind": "reaction-prosthesis-catalog",
+ "note": "seed archetypes: original abstract panel compositions evoking each template's grammar; oz's imported collection joins this pool via the import tab",
+ "archetypes": [
+  {
+   "id": "reject-accept",
+   "name": "reject / accept",
+   "functions": [
+    "mock",
+    "concede",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "instead",
+    "rather",
+    "prefer",
+    "no thanks",
+    "yes",
+    "upgrade",
+    "better",
+    "choice"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "✕",
+     "label": "no"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "✓",
+     "label": "yes"
+    }
+   ],
+   "slots": [
+    {
+     "role": "rejected",
+     "label": "rejected thing",
+     "x": 40,
+     "y": 120,
+     "w": 720,
+     "h": 240,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "accepted",
+     "label": "accepted thing",
+     "x": 40,
+     "y": 520,
+     "w": 720,
+     "h": 240,
+     "default": "the other thing",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "two-buttons",
+   "name": "two buttons dilemma",
+   "functions": [
+    "deflect",
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "choose",
+    "either",
+    "both",
+    "decision",
+    "dilemma",
+    "can't decide",
+    "torn",
+    "option"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "◉ ◉",
+     "label": "sweating"
+    },
+    {
+     "x": 60,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "A",
+     "label": ""
+    },
+    {
+     "x": 440,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "B",
+     "label": ""
+    }
+   ],
+   "slots": [
+    {
+     "role": "button-a",
+     "label": "button a",
+     "x": 80,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "{text}",
+     "size": 38
+    },
+    {
+     "role": "button-b",
+     "label": "button b",
+     "x": 460,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "the other one",
+     "size": 38
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 560,
+     "w": 680,
+     "h": 200,
+     "default": "me, choosing",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "distracted-triangle",
+   "name": "distracted triangle",
+   "functions": [
+    "mock",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "new",
+    "shiny",
+    "distracted",
+    "ignored",
+    "loyalty",
+    "switched",
+    "tempting",
+    "forgot"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "",
+     "label": ""
+    },
+    {
+     "x": 30,
+     "y": 90,
+     "w": 230,
+     "h": 420,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "◐",
+     "label": "current"
+    },
+    {
+     "x": 285,
+     "y": 90,
+     "w": 230,
+     "h": 420,
+     "fill": "#ea580c",
+     "pattern": "dots",
+     "glyph": "→",
+     "label": "looker"
+    },
+    {
+     "x": 540,
+     "y": 90,
+     "w": 230,
+     "h": 420,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "★",
+     "label": "shiny"
+    }
+   ],
+   "slots": [
+    {
+     "role": "current",
+     "label": "current thing",
+     "x": 40,
+     "y": 330,
+     "w": 210,
+     "h": 170,
+     "default": "the old thing",
+     "size": 34
+    },
+    {
+     "role": "looker",
+     "label": "the looker",
+     "x": 295,
+     "y": 330,
+     "w": 210,
+     "h": 170,
+     "default": "me",
+     "size": 34
+    },
+    {
+     "role": "shiny",
+     "label": "shiny thing",
+     "x": 550,
+     "y": 330,
+     "w": 210,
+     "h": 170,
+     "default": "{text}",
+     "size": 34
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 590,
+     "w": 680,
+     "h": 170,
+     "default": "",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "escalation-stairs",
+   "name": "escalation stairs",
+   "functions": [
+    "escalate",
+    "self-own",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "plan",
+    "step",
+    "then",
+    "oops",
+    "wait",
+    "realized",
+    "mistake",
+    "backfired",
+    "scheme"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 200,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "1",
+     "label": "plan"
+    },
+    {
+     "x": 0,
+     "y": 200,
+     "w": 800,
+     "h": 200,
+     "fill": "#0f766e",
+     "pattern": "grid",
+     "glyph": "2",
+     "label": "plan"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 200,
+     "fill": "#b45309",
+     "pattern": "diag",
+     "glyph": "3",
+     "label": "plan"
+    },
+    {
+     "x": 0,
+     "y": 600,
+     "w": 800,
+     "h": 200,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "!",
+     "label": "oh no"
+    }
+   ],
+   "slots": [
+    {
+     "role": "step-1",
+     "label": "step one",
+     "x": 150,
+     "y": 30,
+     "w": 610,
+     "h": 150,
+     "default": "{text}",
+     "size": 38
+    },
+    {
+     "role": "step-2",
+     "label": "step two",
+     "x": 150,
+     "y": 230,
+     "w": 610,
+     "h": 150,
+     "default": "step two",
+     "size": 38
+    },
+    {
+     "role": "step-3",
+     "label": "step three",
+     "x": 150,
+     "y": 430,
+     "w": 610,
+     "h": 150,
+     "default": "step three",
+     "size": 38
+    },
+    {
+     "role": "realization",
+     "label": "realization",
+     "x": 150,
+     "y": 630,
+     "w": 610,
+     "h": 150,
+     "default": "wait. that's the problem",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "burning-room-calm",
+   "name": "burning room calm",
+   "functions": [
+    "cope",
+    "deflect"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "fine",
+    "fire",
+    "burning",
+    "disaster",
+    "chaos",
+    "everything",
+    "broken",
+    "down",
+    "crisis"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "♨",
+     "label": "everything is on fire"
+    },
+    {
+     "x": 240,
+     "y": 300,
+     "w": 320,
+     "h": 320,
+     "fill": "#334155",
+     "pattern": "dots",
+     "glyph": "☕",
+     "label": "calm"
+    }
+   ],
+   "slots": [
+    {
+     "role": "situation",
+     "label": "the situation",
+     "x": 40,
+     "y": 40,
+     "w": 720,
+     "h": 200,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 240,
+     "y": 640,
+     "w": 320,
+     "h": 130,
+     "default": "this is fine",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "side-eye",
+   "name": "side-eye",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "really",
+    "sure",
+    "suspicious",
+    "doubt",
+    "hmm",
+    "noticed",
+    "saw that",
+    "interesting"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "dots",
+     "glyph": "◔ ◔",
+     "label": "side-eye"
+    }
+   ],
+   "slots": [
+    {
+     "role": "observation",
+     "label": "the observation",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 260,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 600,
+     "w": 680,
+     "h": 160,
+     "default": "noted.",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "expanding-brain",
+   "name": "expanding brain tiers",
+   "functions": [
+    "mock",
+    "escalate"
+   ],
+   "register": "unhinged",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "idea",
+    "genius",
+    "smart",
+    "level",
+    "bigger",
+    "brain",
+    "think",
+    "solution",
+    "hack"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 200,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "·",
+     "label": "small"
+    },
+    {
+     "x": 0,
+     "y": 200,
+     "w": 800,
+     "h": 200,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "✦",
+     "label": "bigger"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 200,
+     "fill": "#7c3aed",
+     "pattern": "grid",
+     "glyph": "✦✦",
+     "label": "bigger"
+    },
+    {
+     "x": 0,
+     "y": 600,
+     "w": 800,
+     "h": 200,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "✦✦✦",
+     "label": "cosmic"
+    }
+   ],
+   "slots": [
+    {
+     "role": "tier-1",
+     "label": "small brain",
+     "x": 170,
+     "y": 30,
+     "w": 590,
+     "h": 150,
+     "default": "the normal way",
+     "size": 38
+    },
+    {
+     "role": "tier-2",
+     "label": "bigger brain",
+     "x": 170,
+     "y": 230,
+     "w": 590,
+     "h": 150,
+     "default": "the clever way",
+     "size": 38
+    },
+    {
+     "role": "tier-3",
+     "label": "glowing brain",
+     "x": 170,
+     "y": 430,
+     "w": 590,
+     "h": 150,
+     "default": "the unhinged way",
+     "size": 38
+    },
+    {
+     "role": "tier-4",
+     "label": "cosmic brain",
+     "x": 170,
+     "y": 630,
+     "w": 590,
+     "h": 150,
+     "default": "{text}",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "handshake",
+   "name": "handshake agreement",
+   "functions": [
+    "agree",
+    "celebrate"
+   ],
+   "register": "wholesome",
+   "target": "nobody",
+   "intensity": 2,
+   "keywords": [
+    "agree",
+    "both",
+    "deal",
+    "same",
+    "common ground",
+    "united",
+    "together",
+    "consensus"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "🤝",
+     "label": "agreement"
+    },
+    {
+     "x": 30,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#2563eb",
+     "pattern": "grid",
+     "glyph": "◐",
+     "label": "side a"
+    },
+    {
+     "x": 470,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "◑",
+     "label": "side b"
+    }
+   ],
+   "slots": [
+    {
+     "role": "side-a",
+     "label": "side a",
+     "x": 50,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "side a",
+     "size": 38
+    },
+    {
+     "role": "side-b",
+     "label": "side b",
+     "x": 490,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "side b",
+     "size": 38
+    },
+    {
+     "role": "common",
+     "label": "the common ground",
+     "x": 60,
+     "y": 560,
+     "w": 680,
+     "h": 200,
+     "default": "{text}",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "clown-stages",
+   "name": "clown makeup stages",
+   "functions": [
+    "self-own",
+    "cope"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "fool",
+    "clown",
+    "believed",
+    "again",
+    "trusted",
+    "fell for",
+    "naive",
+    "hope"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 266,
+     "fill": "#4b5563",
+     "pattern": "dots",
+     "glyph": "○",
+     "label": "stage 1"
+    },
+    {
+     "x": 0,
+     "y": 266,
+     "w": 800,
+     "h": 266,
+     "fill": "#b45309",
+     "pattern": "grid",
+     "glyph": "◐",
+     "label": "stage 2"
+    },
+    {
+     "x": 0,
+     "y": 532,
+     "w": 800,
+     "h": 266,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "●",
+     "label": "full clown"
+    }
+   ],
+   "slots": [
+    {
+     "role": "stage-1",
+     "label": "stage one",
+     "x": 170,
+     "y": 40,
+     "w": 590,
+     "h": 180,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "stage-2",
+     "label": "stage two",
+     "x": 170,
+     "y": 310,
+     "w": 590,
+     "h": 180,
+     "default": "believing it again",
+     "size": 40
+    },
+    {
+     "role": "stage-3",
+     "label": "full clown",
+     "x": 170,
+     "y": 580,
+     "w": 590,
+     "h": 180,
+     "default": "full clown",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "fist-pump",
+   "name": "fist pump win",
+   "functions": [
+    "celebrate"
+   ],
+   "register": "wholesome",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "yes",
+    "won",
+    "finally",
+    "nailed",
+    "success",
+    "done",
+    "worked",
+    "victory",
+    "passed"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "✊",
+     "label": "win"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "the win",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 280,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "nailed it",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "smirk-fire",
+   "name": "smirk at the fire",
+   "functions": [
+    "mock",
+    "escalate"
+   ],
+   "register": "unhinged",
+   "target": "situation",
+   "intensity": 4,
+   "keywords": [
+    "chaos",
+    "burn",
+    "watch",
+    "drama",
+    "popcorn",
+    "meltdown",
+    "started",
+    "arson"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "♨",
+     "label": "the fire"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "dots",
+     "glyph": "◕",
+     "label": "the smirk"
+    }
+   ],
+   "slots": [
+    {
+     "role": "fire",
+     "label": "the fire",
+     "x": 30,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 430,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "and i'd do it again",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "change-my-mind",
+   "name": "change my mind table",
+   "functions": [
+    "callout",
+    "escalate"
+   ],
+   "register": "deadpan",
+   "target": "nobody",
+   "intensity": 3,
+   "keywords": [
+    "opinion",
+    "hot take",
+    "actually",
+    "truth",
+    "debate",
+    "wrong",
+    "fight me",
+    "unpopular"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "☕",
+     "label": "the table"
+    },
+    {
+     "x": 90,
+     "y": 200,
+     "w": 620,
+     "h": 330,
+     "fill": "#f8fafc",
+     "pattern": "none",
+     "glyph": "",
+     "label": "the sign"
+    }
+   ],
+   "slots": [
+    {
+     "role": "claim",
+     "label": "the claim",
+     "x": 120,
+     "y": 240,
+     "w": 560,
+     "h": 260,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "change my mind",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "uno-reverse",
+   "name": "uno reverse",
+   "functions": [
+    "deflect",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "you too",
+    "back at",
+    "same to you",
+    "reverse",
+    "no u",
+    "yourself",
+    "mirror"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "⇄",
+     "label": "reverse"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 120,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 600,
+     "w": 680,
+     "h": 150,
+     "default": "no u",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "stonks",
+   "name": "stonks arrow",
+   "functions": [
+    "celebrate",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "up",
+    "profit",
+    "gains",
+    "numbers",
+    "growth",
+    "chart",
+    "money",
+    "stocks",
+    "metrics"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "grid",
+     "glyph": "↗",
+     "label": "stonks"
+    }
+   ],
+   "slots": [
+    {
+     "role": "label",
+     "label": "what's going up",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 260,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "stonks ↗",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "not-stonks",
+   "name": "not stonks arrow",
+   "functions": [
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "down",
+    "loss",
+    "numbers",
+    "decline",
+    "chart",
+    "money",
+    "worse",
+    "metrics",
+    "tanked"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "↘",
+     "label": "not stonks"
+    }
+   ],
+   "slots": [
+    {
+     "role": "label",
+     "label": "what's going down",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 260,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "not stonks ↘",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "shocked-consequence",
+   "name": "shocked by consequence",
+   "functions": [
+    "mock",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "surprised",
+    "shocked",
+    "consequence",
+    "happened",
+    "who could",
+    "predicted",
+    "result"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "⚡",
+     "label": "the action"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#b45309",
+     "pattern": "diag",
+     "glyph": "◎",
+     "label": "the shock"
+    }
+   ],
+   "slots": [
+    {
+     "role": "action",
+     "label": "the action",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "consequence",
+     "label": "the consequence",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "the obvious consequence",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "always-has-been",
+   "name": "always has been",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "always",
+    "secretly",
+    "revelation",
+    "truth",
+    "was",
+    "all along",
+    "realize"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "dots",
+     "glyph": "◍",
+     "label": "orbit"
+    },
+    {
+     "x": 60,
+     "y": 430,
+     "w": 680,
+     "h": 300,
+     "fill": "#7c3aed",
+     "pattern": "grid",
+     "glyph": "🔫",
+     "label": "always has been"
+    }
+   ],
+   "slots": [
+    {
+     "role": "revelation",
+     "label": "the revelation",
+     "x": 60,
+     "y": 80,
+     "w": 680,
+     "h": 280,
+     "default": "wait, it's {text}?",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 90,
+     "y": 540,
+     "w": 620,
+     "h": 160,
+     "default": "always has been",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "rant-vs-calm",
+   "name": "rant vs unbothered",
+   "functions": [
+    "mock",
+    "deflect"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "angry",
+    "yelling",
+    "rant",
+    "calm",
+    "unbothered",
+    "argument",
+    "mad",
+    "shouting"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "≋",
+     "label": "the rant"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "—",
+     "label": "unbothered"
+    }
+   ],
+   "slots": [
+    {
+     "role": "rant",
+     "label": "the rant",
+     "x": 30,
+     "y": 110,
+     "w": 340,
+     "h": 320,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "calm",
+     "label": "the calm reply",
+     "x": 430,
+     "y": 110,
+     "w": 340,
+     "h": 320,
+     "default": "ok",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "mutual-pointing",
+   "name": "mutual pointing",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "same",
+    "identical",
+    "copy",
+    "both",
+    "you too",
+    "imposter",
+    "who",
+    "twins"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "☞",
+     "label": "one"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#be185d",
+     "pattern": "hatch",
+     "glyph": "☜",
+     "label": "the other"
+    }
+   ],
+   "slots": [
+    {
+     "role": "one",
+     "label": "one of them",
+     "x": 30,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "other",
+     "label": "the other",
+     "x": 430,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "also {text}",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "mislabel",
+   "name": "is this a label",
+   "functions": [
+    "mock",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "is this",
+    "label",
+    "called",
+    "mistaken",
+    "wrong name",
+    "confused",
+    "identify"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#b45309",
+     "pattern": "grid",
+     "glyph": "🦋",
+     "label": "the thing"
+    }
+   ],
+   "slots": [
+    {
+     "role": "thing",
+     "label": "the thing",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 250,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "label",
+     "label": "the wrong label",
+     "x": 60,
+     "y": 560,
+     "w": 680,
+     "h": 190,
+     "default": "is this a label?",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "flat-no",
+   "name": "flat no",
+   "functions": [
+    "deflect",
+    "concede"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "no",
+    "nope",
+    "refuse",
+    "won't",
+    "never",
+    "pass",
+    "decline"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "✕",
+     "label": "no"
+    }
+   ],
+   "slots": [
+    {
+     "role": "request",
+     "label": "the request",
+     "x": 60,
+     "y": 100,
+     "w": 680,
+     "h": 280,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "no.",
+     "size": 48
+    }
+   ]
+  },
+  {
+   "id": "mind-blown",
+   "name": "mind blown",
+   "functions": [
+    "celebrate",
+    "escalate"
+   ],
+   "register": "unhinged",
+   "target": "nobody",
+   "intensity": 4,
+   "keywords": [
+    "wow",
+    "amazing",
+    "mind",
+    "blown",
+    "incredible",
+    "whoa",
+    "realized",
+    "deep"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "diag",
+     "glyph": "✺",
+     "label": "mind blown"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "the revelation",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "mind = blown",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "smiling-pain",
+   "name": "smiling through pain",
+   "functions": [
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "pain",
+    "hurt",
+    "fine",
+    "smiling",
+    "suffering",
+    "okay",
+    "tired",
+    "exhausted",
+    "help"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "☺",
+     "label": "the smile"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "☹",
+     "label": "underneath"
+    }
+   ],
+   "slots": [
+    {
+     "role": "surface",
+     "label": "the surface",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "underneath",
+     "label": "underneath",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "screaming internally",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "escalating-concern",
+   "name": "escalating concern",
+   "functions": [
+    "escalate",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "right",
+    "tell me",
+    "concern",
+    "worried",
+    "promise",
+    "surely",
+    "please",
+    "confirm"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 200,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "1",
+     "label": "claim"
+    },
+    {
+     "x": 0,
+     "y": 200,
+     "w": 800,
+     "h": 200,
+     "fill": "#2563eb",
+     "pattern": "grid",
+     "glyph": "2",
+     "label": "question"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 200,
+     "fill": "#b45309",
+     "pattern": "diag",
+     "glyph": "3",
+     "label": "concern"
+    },
+    {
+     "x": 0,
+     "y": 600,
+     "w": 800,
+     "h": 200,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "!",
+     "label": "alarm"
+    }
+   ],
+   "slots": [
+    {
+     "role": "claim",
+     "label": "the claim",
+     "x": 150,
+     "y": 30,
+     "w": 610,
+     "h": 150,
+     "default": "{text}",
+     "size": 38
+    },
+    {
+     "role": "question",
+     "label": "the question",
+     "x": 150,
+     "y": 230,
+     "w": 610,
+     "h": 150,
+     "default": "right?",
+     "size": 38
+    },
+    {
+     "role": "concern",
+     "label": "the concern",
+     "x": 150,
+     "y": 430,
+     "w": 610,
+     "h": 150,
+     "default": "right??",
+     "size": 38
+    },
+    {
+     "role": "alarm",
+     "label": "the alarm",
+     "x": 150,
+     "y": 630,
+     "w": 610,
+     "h": 150,
+     "default": "tell me it's right",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "trade-offer",
+   "name": "trade offer",
+   "functions": [
+    "agree",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "trade",
+    "offer",
+    "deal",
+    "exchange",
+    "give",
+    "receive",
+    "swap",
+    "bargain"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "←",
+     "label": "i receive"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "→",
+     "label": "you receive"
+    }
+   ],
+   "slots": [
+    {
+     "role": "i-receive",
+     "label": "i receive",
+     "x": 30,
+     "y": 130,
+     "w": 340,
+     "h": 320,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "you-receive",
+     "label": "you receive",
+     "x": 430,
+     "y": 130,
+     "w": 340,
+     "h": 320,
+     "default": "a firm handshake",
+     "size": 40
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 640,
+     "w": 680,
+     "h": 130,
+     "default": "trade offer",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "highway-swerve",
+   "name": "highway swerve",
+   "functions": [
+    "deflect",
+    "mock"
+   ],
+   "register": "unhinged",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "swerve",
+    "exit",
+    "instead",
+    "suddenly",
+    "changed",
+    "detour",
+    "abandoned",
+    "last minute"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "⤴",
+     "label": "the swerve"
+    },
+    {
+     "x": 50,
+     "y": 80,
+     "w": 320,
+     "h": 300,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "↑",
+     "label": "straight"
+    },
+    {
+     "x": 430,
+     "y": 80,
+     "w": 320,
+     "h": 300,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "⤴",
+     "label": "exit"
+    }
+   ],
+   "slots": [
+    {
+     "role": "straight",
+     "label": "the straight path",
+     "x": 70,
+     "y": 190,
+     "w": 280,
+     "h": 170,
+     "default": "the sensible path",
+     "size": 36
+    },
+    {
+     "role": "exit",
+     "label": "the exit taken",
+     "x": 450,
+     "y": 190,
+     "w": 280,
+     "h": 170,
+     "default": "{text}",
+     "size": 36
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 580,
+     "w": 680,
+     "h": 180,
+     "default": "me, swerving",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "fancy-version",
+   "name": "fancy version",
+   "functions": [
+    "mock",
+    "escalate"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "fancy",
+    "classy",
+    "formal",
+    "posh",
+    "sophisticated",
+    "same thing",
+    "rebranded",
+    "premium"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "○",
+     "label": "plain"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#7c3aed",
+     "pattern": "diag",
+     "glyph": "♛",
+     "label": "fancy"
+    }
+   ],
+   "slots": [
+    {
+     "role": "plain",
+     "label": "the plain version",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "fancy",
+     "label": "the fancy version",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "the same thing, but fancy",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "recurring-ask",
+   "name": "recurring ask",
+   "functions": [
+    "callout",
+    "cope"
+   ],
+   "register": "deadpan",
+   "target": "nobody",
+   "intensity": 2,
+   "keywords": [
+    "again",
+    "once again",
+    "asking",
+    "still",
+    "reminder",
+    "support",
+    "please",
+    "donate"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "↻",
+     "label": "once again"
+    }
+   ],
+   "slots": [
+    {
+     "role": "ask",
+     "label": "the ask",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "once again, i am asking",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "missing-thing",
+   "name": "if i had one",
+   "functions": [
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 2,
+   "keywords": [
+    "if i had",
+    "missing",
+    "none",
+    "zero",
+    "wish",
+    "lack",
+    "empty",
+    "no money"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "grid",
+     "glyph": "▢",
+     "label": "the empty shelf"
+    }
+   ],
+   "slots": [
+    {
+     "role": "missing",
+     "label": "the missing thing",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 600,
+     "w": 680,
+     "h": 160,
+     "default": "this is where i'd put it, if i had one",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "waiting-skeleton",
+   "name": "waiting skeleton",
+   "functions": [
+    "cope",
+    "deflect"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "waiting",
+    "still waiting",
+    "forever",
+    "delayed",
+    "pending",
+    "soon",
+    "eventually",
+    "loading"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "hatch",
+     "glyph": "💀",
+     "label": "still waiting"
+    }
+   ],
+   "slots": [
+    {
+     "role": "waiting-for",
+     "label": "waiting for",
+     "x": 60,
+     "y": 100,
+     "w": 680,
+     "h": 290,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "still waiting",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "panik-kalm",
+   "name": "panik / kalm / panik",
+   "functions": [
+    "cope",
+    "escalate",
+    "self-own"
+   ],
+   "register": "unhinged",
+   "target": "self",
+   "intensity": 4,
+   "keywords": [
+    "panic",
+    "calm",
+    "alarm",
+    "false alarm",
+    "worse",
+    "oh no",
+    "relief",
+    "never mind"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 266,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "!",
+     "label": "panik"
+    },
+    {
+     "x": 0,
+     "y": 266,
+     "w": 800,
+     "h": 266,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "—",
+     "label": "kalm"
+    },
+    {
+     "x": 0,
+     "y": 532,
+     "w": 800,
+     "h": 266,
+     "fill": "#be185d",
+     "pattern": "hatch",
+     "glyph": "!!",
+     "label": "panik"
+    }
+   ],
+   "slots": [
+    {
+     "role": "first-panik",
+     "label": "first panik",
+     "x": 170,
+     "y": 40,
+     "w": 590,
+     "h": 180,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "kalm",
+     "label": "the kalm",
+     "x": 170,
+     "y": 310,
+     "w": 590,
+     "h": 180,
+     "default": "oh, it's fine",
+     "size": 40
+    },
+    {
+     "role": "second-panik",
+     "label": "second panik",
+     "x": 170,
+     "y": 580,
+     "w": 590,
+     "h": 180,
+     "default": "it is not fine",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "then-vs-now",
+   "name": "then vs now",
+   "functions": [
+    "mock",
+    "self-own",
+    "cope"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 2,
+   "keywords": [
+    "used to",
+    "back then",
+    "now",
+    "changed",
+    "decline",
+    "younger",
+    "before",
+    "after"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "▲",
+     "label": "then"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "▽",
+     "label": "now"
+    }
+   ],
+   "slots": [
+    {
+     "role": "then",
+     "label": "then",
+     "x": 30,
+     "y": 120,
+     "w": 340,
+     "h": 320,
+     "default": "me, back then",
+     "size": 40
+    },
+    {
+     "role": "now",
+     "label": "now",
+     "x": 430,
+     "y": 120,
+     "w": 340,
+     "h": 320,
+     "default": "{text}",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "flex-patch",
+   "name": "flex patch slap",
+   "functions": [
+    "cope",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "fix",
+    "patch",
+    "tape",
+    "hack",
+    "workaround",
+    "leak",
+    "broken",
+    "temporary",
+    "duct"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "≋",
+     "label": "the leak"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "▬",
+     "label": "the patch"
+    }
+   ],
+   "slots": [
+    {
+     "role": "problem",
+     "label": "the problem",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "patch",
+     "label": "the patch",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "one (1) piece of tape",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "shrug",
+   "name": "the shrug",
+   "functions": [
+    "deflect",
+    "concede"
+   ],
+   "register": "deadpan",
+   "target": "nobody",
+   "intensity": 1,
+   "keywords": [
+    "shrug",
+    "whatever",
+    "dunno",
+    "unknown",
+    "maybe",
+    "who knows",
+    "beats me",
+    "eh"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "dots",
+     "glyph": "¯\\_(·)_/¯",
+     "label": "shrug"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "¯\\_(·)_/¯",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "chefs-kiss",
+   "name": "chef's kiss",
+   "functions": [
+    "celebrate",
+    "agree"
+   ],
+   "register": "wholesome",
+   "target": "nobody",
+   "intensity": 2,
+   "keywords": [
+    "perfect",
+    "delicious",
+    "beautiful",
+    "exquisite",
+    "chef",
+    "kiss",
+    "flawless",
+    "superb"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#be185d",
+     "pattern": "dots",
+     "glyph": "✿",
+     "label": "chef's kiss"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "the perfect thing",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "chef's kiss",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "tea-sip",
+   "name": "tea sip observation",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "tea",
+    "sip",
+    "observation",
+    "just saying",
+    "not my business",
+    "gossip",
+    "drama",
+    "noted"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "grid",
+     "glyph": "☕",
+     "label": "the tea"
+    }
+   ],
+   "slots": [
+    {
+     "role": "observation",
+     "label": "the observation",
+     "x": 60,
+     "y": 100,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "but that's none of my business",
+     "size": 38
+    }
+   ]
+  }
+ ]
+}
