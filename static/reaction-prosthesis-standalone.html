@@ -1,0 +1,3875 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reaction-prosthesis</title>
+<meta name="description" content="a reactive reaction image prosthesis: paste a moment or a chat log, get rendered meme-archetype candidates with their reasons showing.">
+<link rel="canonical" href="https://reaction-prosthesis.dev.casuconsulto.click/">
+<meta property="og:title" content="reaction-prosthesis">
+<meta property="og:description" content="autocomplete for affect: paste a moment or a chat log, get reaction-image candidates with their reasons showing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://reaction-prosthesis.dev.casuconsulto.click/">
+<meta property="og:image" content="https://reaction-prosthesis.dev.casuconsulto.click/assets/og.png">
+<meta property="og:image:alt" content="abstract two-panel reject/accept meme grammar diagram, reject panel hatched with an x, accept panel dotted with a check">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="reaction-prosthesis">
+<meta name="twitter:description" content="autocomplete for affect: reaction-image candidates with their reasons showing.">
+<meta name="twitter:image" content="https://reaction-prosthesis.dev.casuconsulto.click/assets/og.png">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/assets/manifest.webmanifest">
+<meta name="theme-color" content="#101418">
+<style>
+:root{
+  --bg:#101418; --surface:#171d24; --surface2:#1f2731; --text:#e8edf2;
+  --muted:#9fb0c0; --border:#2c3744; --accent:#2dd4bf; --accent-ink:#06231f;
+  --warn:#fbbf24; --bad:#fb7185; --radius:14px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.45}
+.top{padding:20px 16px 8px;max-width:1100px;margin:0 auto}
+.top h1{margin:0;font-size:1.7rem;letter-spacing:-.02em}
+.tag{color:var(--muted);margin:.35rem 0 .6rem;max-width:60ch}
+.pill{display:inline-block;border:1px dashed var(--warn);color:var(--warn);
+  border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:700}
+.tabs{display:flex;gap:8px;padding:12px 16px;max-width:1100px;margin:0 auto;
+  flex-wrap:wrap}
+.tabs button{flex:1 1 30%;min-height:48px}
+main{max-width:1100px;margin:0 auto;padding:0 16px 32px}
+button,.buttonlike{background:var(--surface2);color:var(--text);
+  border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 14px;font:inherit;font-weight:650;cursor:pointer;
+  min-height:48px;display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;text-align:center}
+button:active,.buttonlike:active{transform:translateY(1px)}
+button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);
+  border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);
+  border-color:var(--accent);width:100%;font-size:1.05rem;margin:10px 0}
+button.ghost{background:transparent;color:var(--muted)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.buttonlike:focus-visible,#dropzone:focus-visible,
+textarea:focus-visible,select:focus-visible,input:focus-visible{
+  outline:3px solid var(--accent);outline-offset:2px}
+.field{display:block;margin:12px 0}
+.field span{display:block;font-weight:700;margin-bottom:6px}
+textarea,select,input[type="text"]{width:100%;background:var(--surface);
+  color:var(--text);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px;font:inherit}
+textarea{resize:vertical}
+input[type="range"]{width:100%;min-height:44px}
+.chiprow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{border-radius:999px;padding:8px 14px;min-height:44px;font-size:.92rem}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);
+  border-color:var(--accent);font-weight:800}
+.chip .mark{font-weight:900}
+.expand{border:1px solid var(--border);border-radius:var(--radius);
+  padding:10px 14px;margin:12px 0;background:var(--surface)}
+.expand summary{cursor:pointer;font-weight:750;padding:6px 0;min-height:44px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.row>*{flex:1 1 45%}
+.status{color:var(--muted);min-height:1.4em}
+.note{color:var(--muted)}
+.cards{display:grid;grid-template-columns:1fr;gap:16px;margin-top:14px}
+@media(min-width:760px){.cards{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:12px;min-width:0}
+.card h3{margin:.2rem 0 .4rem;font-size:1.05rem}
+.card .meta{color:var(--muted);font-size:.88rem;margin:0 0 8px}
+.card svg{width:100%;height:auto;display:block;border-radius:10px;
+  background:#0b0e11}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.why span{border:1px solid var(--border);border-radius:999px;
+  padding:2px 9px;font-size:.8rem;color:var(--muted);
+  background:var(--surface2)}
+.why span::before{content:"✓ ";color:var(--accent);font-weight:900}
+.slotfield{margin:8px 0}
+.slotfield label{display:block;font-size:.85rem;font-weight:700;
+  color:var(--muted);margin-bottom:4px}
+.card .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.card .feedback{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
+  margin-top:8px}
+.card .feedback button{min-height:44px;padding:8px 4px;font-size:.9rem}
+.beat{border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--surface);padding:14px;margin:14px 0}
+.beat .who{font-weight:800}
+.beat .said{color:var(--muted);margin:.3rem 0 .8rem;overflow-wrap:anywhere}
+.beat svg{width:min(100%,420px);height:auto;display:block;border-radius:10px}
+.beat.silent{border-style:dashed;color:var(--muted)}
+.beat .silence{font-style:italic}
+#dropzone{border:2px dashed var(--border);border-radius:var(--radius);
+  padding:34px 16px;text-align:center;display:flex;flex-direction:column;
+  gap:6px;cursor:pointer;background:var(--surface)}
+#dropzone.drag{border-color:var(--accent);background:var(--surface2)}
+#dropzone span{color:var(--muted)}
+.taggrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.taggrid label{font-size:.85rem;font-weight:700;color:var(--muted)}
+.taggrid select,.taggrid input{margin-top:4px}
+footer{max-width:1100px;margin:0 auto;padding:0 16px 40px;
+  color:var(--muted);font-size:.9rem}
+code{background:var(--surface2);padding:1px 6px;border-radius:6px}
+@media(max-width:430px){
+  .top h1{font-size:1.45rem}
+  .card .feedback{grid-template-columns:1fr 1fr 1fr}
+  .row>*{flex-basis:100%}
+}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>reaction-prosthesis</h1>
+  <p class="tag">autocomplete for affect. paste a moment, pick a gesture, paste the png. it never sends anything itself.</p>
+  <span class="pill" id="env-pill">dev · under development</span>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="mode">
+  <button role="tab" id="tab-live" aria-selected="true" data-mode="live">live moment</button>
+  <button role="tab" id="tab-chat" aria-selected="false" data-mode="chat">chat log</button>
+  <button role="tab" id="tab-import" aria-selected="false" data-mode="import">import collection</button>
+</nav>
+
+<main>
+  <!-- live mode -->
+  <section id="mode-live" class="mode">
+    <label class="field">
+      <span>the moment (context text)</span>
+      <textarea id="live-context" rows="3" placeholder="e.g. everything is on fire and the deploy is burning again"></textarea>
+    </label>
+    <div class="chiprow" id="intent-chips" aria-label="intent"></div>
+    <div class="chiprow" id="register-chips" aria-label="register"></div>
+    <details class="expand">
+      <summary>more knobs</summary>
+      <label class="field"><span>target</span>
+        <select id="live-target">
+          <option value="">any target</option>
+          <option value="self">aimed at me</option>
+          <option value="them">aimed at them</option>
+          <option value="situation">aimed at the situation</option>
+          <option value="nobody">aimed at nobody</option>
+        </select>
+      </label>
+      <label class="field"><span>intensity <output id="intensity-out">any</output></span>
+        <input type="range" id="live-intensity" min="0" max="5" step="1" value="0">
+      </label>
+      <button type="button" class="ghost" id="reset-corrections">forget my corrections</button>
+    </details>
+    <button type="button" class="primary" id="live-go">show me three gestures</button>
+    <p class="status" id="live-status" role="status"></p>
+    <div id="live-results" class="cards"></div>
+  </section>
+
+  <!-- chat log mode -->
+  <section id="mode-chat" class="mode" hidden>
+    <label class="field">
+      <span>chat log (<code>name: text</code> per line; plain lines = unknown speaker)</span>
+      <textarea id="chat-input" rows="8" placeholder="oz: the deploy is on fire again&#10;tacitus: this is fine&#10;oz: ok"></textarea>
+    </label>
+    <button type="button" class="primary" id="chat-go">storyboard it</button>
+    <div class="row">
+      <button type="button" id="chat-sheet" disabled>export contact sheet png</button>
+      <button type="button" id="chat-html" disabled>export storyboard html</button>
+    </div>
+    <p class="status" id="chat-status" role="status"></p>
+    <div id="chat-results"></div>
+  </section>
+
+  <!-- import mode -->
+  <section id="mode-import" class="mode" hidden>
+    <p class="note">drop exported images here (the Google Photos collection, once exported). they stay on this device in indexeddb, join the same scoring pool, and replace the abstract seed panels. nothing is uploaded.</p>
+    <div id="dropzone" tabindex="0" role="button" aria-label="drop images or tap to pick files">
+      <strong>drop images</strong><span>or tap to pick files</span>
+      <input type="file" id="file-pick" accept="image/*" multiple hidden>
+    </div>
+    <details class="expand">
+      <summary>catalog backup</summary>
+      <div class="row">
+        <button type="button" id="catalog-export">export catalog json</button>
+        <label class="buttonlike">import catalog json
+          <input type="file" id="catalog-import" accept="application/json" hidden>
+        </label>
+      </div>
+      <p class="note">export includes your imported templates (with image data) and corrections. import merges by id.</p>
+    </details>
+    <p class="status" id="import-status" role="status"></p>
+    <div id="import-list" class="cards"></div>
+  </section>
+</main>
+
+<footer>
+  <p>seed panels are original abstract compositions of each archetype's grammar — no scraped meme art. your collection replaces them via import. scoring is a transparent heuristic; every candidate shows its reasons.</p>
+</footer>
+
+<script>
+window.RP_CATALOG = {
+ "version": 1,
+ "kind": "reaction-prosthesis-catalog",
+ "note": "seed archetypes: original abstract panel compositions evoking each template's grammar; oz's imported collection joins this pool via the import tab",
+ "archetypes": [
+  {
+   "id": "reject-accept",
+   "name": "reject / accept",
+   "functions": [
+    "mock",
+    "concede",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "instead",
+    "rather",
+    "prefer",
+    "no thanks",
+    "yes",
+    "upgrade",
+    "better",
+    "choice"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "✕",
+     "label": "no"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "✓",
+     "label": "yes"
+    }
+   ],
+   "slots": [
+    {
+     "role": "rejected",
+     "label": "rejected thing",
+     "x": 40,
+     "y": 120,
+     "w": 720,
+     "h": 240,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "accepted",
+     "label": "accepted thing",
+     "x": 40,
+     "y": 520,
+     "w": 720,
+     "h": 240,
+     "default": "the other thing",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "two-buttons",
+   "name": "two buttons dilemma",
+   "functions": [
+    "deflect",
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "choose",
+    "either",
+    "both",
+    "decision",
+    "dilemma",
+    "can't decide",
+    "torn",
+    "option"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "◉ ◉",
+     "label": "sweating"
+    },
+    {
+     "x": 60,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "A",
+     "label": ""
+    },
+    {
+     "x": 440,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "B",
+     "label": ""
+    }
+   ],
+   "slots": [
+    {
+     "role": "button-a",
+     "label": "button a",
+     "x": 80,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "{text}",
+     "size": 38
+    },
+    {
+     "role": "button-b",
+     "label": "button b",
+     "x": 460,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "the other one",
+     "size": 38
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 560,
+     "w": 680,
+     "h": 200,
+     "default": "me, choosing",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "distracted-triangle",
+   "name": "distracted triangle",
+   "functions": [
+    "mock",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "new",
+    "shiny",
+    "distracted",
+    "ignored",
+    "loyalty",
+    "switched",
+    "tempting",
+    "forgot"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "",
+     "label": ""
+    },
+    {
+     "x": 30,
+     "y": 90,
+     "w": 230,
+     "h": 420,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "◐",
+     "label": "current"
+    },
+    {
+     "x": 285,
+     "y": 90,
+     "w": 230,
+     "h": 420,
+     "fill": "#ea580c",
+     "pattern": "dots",
+     "glyph": "→",
+     "label": "looker"
+    },
+    {
+     "x": 540,
+     "y": 90,
+     "w": 230,
+     "h": 420,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "★",
+     "label": "shiny"
+    }
+   ],
+   "slots": [
+    {
+     "role": "current",
+     "label": "current thing",
+     "x": 40,
+     "y": 330,
+     "w": 210,
+     "h": 170,
+     "default": "the old thing",
+     "size": 34
+    },
+    {
+     "role": "looker",
+     "label": "the looker",
+     "x": 295,
+     "y": 330,
+     "w": 210,
+     "h": 170,
+     "default": "me",
+     "size": 34
+    },
+    {
+     "role": "shiny",
+     "label": "shiny thing",
+     "x": 550,
+     "y": 330,
+     "w": 210,
+     "h": 170,
+     "default": "{text}",
+     "size": 34
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 590,
+     "w": 680,
+     "h": 170,
+     "default": "",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "escalation-stairs",
+   "name": "escalation stairs",
+   "functions": [
+    "escalate",
+    "self-own",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "plan",
+    "step",
+    "then",
+    "oops",
+    "wait",
+    "realized",
+    "mistake",
+    "backfired",
+    "scheme"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 200,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "1",
+     "label": "plan"
+    },
+    {
+     "x": 0,
+     "y": 200,
+     "w": 800,
+     "h": 200,
+     "fill": "#0f766e",
+     "pattern": "grid",
+     "glyph": "2",
+     "label": "plan"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 200,
+     "fill": "#b45309",
+     "pattern": "diag",
+     "glyph": "3",
+     "label": "plan"
+    },
+    {
+     "x": 0,
+     "y": 600,
+     "w": 800,
+     "h": 200,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "!",
+     "label": "oh no"
+    }
+   ],
+   "slots": [
+    {
+     "role": "step-1",
+     "label": "step one",
+     "x": 150,
+     "y": 30,
+     "w": 610,
+     "h": 150,
+     "default": "{text}",
+     "size": 38
+    },
+    {
+     "role": "step-2",
+     "label": "step two",
+     "x": 150,
+     "y": 230,
+     "w": 610,
+     "h": 150,
+     "default": "step two",
+     "size": 38
+    },
+    {
+     "role": "step-3",
+     "label": "step three",
+     "x": 150,
+     "y": 430,
+     "w": 610,
+     "h": 150,
+     "default": "step three",
+     "size": 38
+    },
+    {
+     "role": "realization",
+     "label": "realization",
+     "x": 150,
+     "y": 630,
+     "w": 610,
+     "h": 150,
+     "default": "wait. that's the problem",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "burning-room-calm",
+   "name": "burning room calm",
+   "functions": [
+    "cope",
+    "deflect"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "fine",
+    "fire",
+    "burning",
+    "disaster",
+    "chaos",
+    "everything",
+    "broken",
+    "down",
+    "crisis"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "♨",
+     "label": "everything is on fire"
+    },
+    {
+     "x": 240,
+     "y": 300,
+     "w": 320,
+     "h": 320,
+     "fill": "#334155",
+     "pattern": "dots",
+     "glyph": "☕",
+     "label": "calm"
+    }
+   ],
+   "slots": [
+    {
+     "role": "situation",
+     "label": "the situation",
+     "x": 40,
+     "y": 40,
+     "w": 720,
+     "h": 200,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 240,
+     "y": 640,
+     "w": 320,
+     "h": 130,
+     "default": "this is fine",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "side-eye",
+   "name": "side-eye",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "really",
+    "sure",
+    "suspicious",
+    "doubt",
+    "hmm",
+    "noticed",
+    "saw that",
+    "interesting"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "dots",
+     "glyph": "◔ ◔",
+     "label": "side-eye"
+    }
+   ],
+   "slots": [
+    {
+     "role": "observation",
+     "label": "the observation",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 260,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 600,
+     "w": 680,
+     "h": 160,
+     "default": "noted.",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "expanding-brain",
+   "name": "expanding brain tiers",
+   "functions": [
+    "mock",
+    "escalate"
+   ],
+   "register": "unhinged",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "idea",
+    "genius",
+    "smart",
+    "level",
+    "bigger",
+    "brain",
+    "think",
+    "solution",
+    "hack"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 200,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "·",
+     "label": "small"
+    },
+    {
+     "x": 0,
+     "y": 200,
+     "w": 800,
+     "h": 200,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "✦",
+     "label": "bigger"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 200,
+     "fill": "#7c3aed",
+     "pattern": "grid",
+     "glyph": "✦✦",
+     "label": "bigger"
+    },
+    {
+     "x": 0,
+     "y": 600,
+     "w": 800,
+     "h": 200,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "✦✦✦",
+     "label": "cosmic"
+    }
+   ],
+   "slots": [
+    {
+     "role": "tier-1",
+     "label": "small brain",
+     "x": 170,
+     "y": 30,
+     "w": 590,
+     "h": 150,
+     "default": "the normal way",
+     "size": 38
+    },
+    {
+     "role": "tier-2",
+     "label": "bigger brain",
+     "x": 170,
+     "y": 230,
+     "w": 590,
+     "h": 150,
+     "default": "the clever way",
+     "size": 38
+    },
+    {
+     "role": "tier-3",
+     "label": "glowing brain",
+     "x": 170,
+     "y": 430,
+     "w": 590,
+     "h": 150,
+     "default": "the unhinged way",
+     "size": 38
+    },
+    {
+     "role": "tier-4",
+     "label": "cosmic brain",
+     "x": 170,
+     "y": 630,
+     "w": 590,
+     "h": 150,
+     "default": "{text}",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "handshake",
+   "name": "handshake agreement",
+   "functions": [
+    "agree",
+    "celebrate"
+   ],
+   "register": "wholesome",
+   "target": "nobody",
+   "intensity": 2,
+   "keywords": [
+    "agree",
+    "both",
+    "deal",
+    "same",
+    "common ground",
+    "united",
+    "together",
+    "consensus"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "🤝",
+     "label": "agreement"
+    },
+    {
+     "x": 30,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#2563eb",
+     "pattern": "grid",
+     "glyph": "◐",
+     "label": "side a"
+    },
+    {
+     "x": 470,
+     "y": 90,
+     "w": 300,
+     "h": 300,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "◑",
+     "label": "side b"
+    }
+   ],
+   "slots": [
+    {
+     "role": "side-a",
+     "label": "side a",
+     "x": 50,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "side a",
+     "size": 38
+    },
+    {
+     "role": "side-b",
+     "label": "side b",
+     "x": 490,
+     "y": 200,
+     "w": 260,
+     "h": 170,
+     "default": "side b",
+     "size": 38
+    },
+    {
+     "role": "common",
+     "label": "the common ground",
+     "x": 60,
+     "y": 560,
+     "w": 680,
+     "h": 200,
+     "default": "{text}",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "clown-stages",
+   "name": "clown makeup stages",
+   "functions": [
+    "self-own",
+    "cope"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "fool",
+    "clown",
+    "believed",
+    "again",
+    "trusted",
+    "fell for",
+    "naive",
+    "hope"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 266,
+     "fill": "#4b5563",
+     "pattern": "dots",
+     "glyph": "○",
+     "label": "stage 1"
+    },
+    {
+     "x": 0,
+     "y": 266,
+     "w": 800,
+     "h": 266,
+     "fill": "#b45309",
+     "pattern": "grid",
+     "glyph": "◐",
+     "label": "stage 2"
+    },
+    {
+     "x": 0,
+     "y": 532,
+     "w": 800,
+     "h": 266,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "●",
+     "label": "full clown"
+    }
+   ],
+   "slots": [
+    {
+     "role": "stage-1",
+     "label": "stage one",
+     "x": 170,
+     "y": 40,
+     "w": 590,
+     "h": 180,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "stage-2",
+     "label": "stage two",
+     "x": 170,
+     "y": 310,
+     "w": 590,
+     "h": 180,
+     "default": "believing it again",
+     "size": 40
+    },
+    {
+     "role": "stage-3",
+     "label": "full clown",
+     "x": 170,
+     "y": 580,
+     "w": 590,
+     "h": 180,
+     "default": "full clown",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "fist-pump",
+   "name": "fist pump win",
+   "functions": [
+    "celebrate"
+   ],
+   "register": "wholesome",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "yes",
+    "won",
+    "finally",
+    "nailed",
+    "success",
+    "done",
+    "worked",
+    "victory",
+    "passed"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "✊",
+     "label": "win"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "the win",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 280,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "nailed it",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "smirk-fire",
+   "name": "smirk at the fire",
+   "functions": [
+    "mock",
+    "escalate"
+   ],
+   "register": "unhinged",
+   "target": "situation",
+   "intensity": 4,
+   "keywords": [
+    "chaos",
+    "burn",
+    "watch",
+    "drama",
+    "popcorn",
+    "meltdown",
+    "started",
+    "arson"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "♨",
+     "label": "the fire"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "dots",
+     "glyph": "◕",
+     "label": "the smirk"
+    }
+   ],
+   "slots": [
+    {
+     "role": "fire",
+     "label": "the fire",
+     "x": 30,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 430,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "and i'd do it again",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "change-my-mind",
+   "name": "change my mind table",
+   "functions": [
+    "callout",
+    "escalate"
+   ],
+   "register": "deadpan",
+   "target": "nobody",
+   "intensity": 3,
+   "keywords": [
+    "opinion",
+    "hot take",
+    "actually",
+    "truth",
+    "debate",
+    "wrong",
+    "fight me",
+    "unpopular"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "☕",
+     "label": "the table"
+    },
+    {
+     "x": 90,
+     "y": 200,
+     "w": 620,
+     "h": 330,
+     "fill": "#f8fafc",
+     "pattern": "none",
+     "glyph": "",
+     "label": "the sign"
+    }
+   ],
+   "slots": [
+    {
+     "role": "claim",
+     "label": "the claim",
+     "x": 120,
+     "y": 240,
+     "w": 560,
+     "h": 260,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "change my mind",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "uno-reverse",
+   "name": "uno reverse",
+   "functions": [
+    "deflect",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "you too",
+    "back at",
+    "same to you",
+    "reverse",
+    "no u",
+    "yourself",
+    "mirror"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#be185d",
+     "pattern": "diag",
+     "glyph": "⇄",
+     "label": "reverse"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 120,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 600,
+     "w": 680,
+     "h": 150,
+     "default": "no u",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "stonks",
+   "name": "stonks arrow",
+   "functions": [
+    "celebrate",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "up",
+    "profit",
+    "gains",
+    "numbers",
+    "growth",
+    "chart",
+    "money",
+    "stocks",
+    "metrics"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "grid",
+     "glyph": "↗",
+     "label": "stonks"
+    }
+   ],
+   "slots": [
+    {
+     "role": "label",
+     "label": "what's going up",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 260,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "stonks ↗",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "not-stonks",
+   "name": "not stonks arrow",
+   "functions": [
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "down",
+    "loss",
+    "numbers",
+    "decline",
+    "chart",
+    "money",
+    "worse",
+    "metrics",
+    "tanked"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "↘",
+     "label": "not stonks"
+    }
+   ],
+   "slots": [
+    {
+     "role": "label",
+     "label": "what's going down",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 260,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "not stonks ↘",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "shocked-consequence",
+   "name": "shocked by consequence",
+   "functions": [
+    "mock",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "surprised",
+    "shocked",
+    "consequence",
+    "happened",
+    "who could",
+    "predicted",
+    "result"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "⚡",
+     "label": "the action"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#b45309",
+     "pattern": "diag",
+     "glyph": "◎",
+     "label": "the shock"
+    }
+   ],
+   "slots": [
+    {
+     "role": "action",
+     "label": "the action",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "consequence",
+     "label": "the consequence",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "the obvious consequence",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "always-has-been",
+   "name": "always has been",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "always",
+    "secretly",
+    "revelation",
+    "truth",
+    "was",
+    "all along",
+    "realize"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "dots",
+     "glyph": "◍",
+     "label": "orbit"
+    },
+    {
+     "x": 60,
+     "y": 430,
+     "w": 680,
+     "h": 300,
+     "fill": "#7c3aed",
+     "pattern": "grid",
+     "glyph": "🔫",
+     "label": "always has been"
+    }
+   ],
+   "slots": [
+    {
+     "role": "revelation",
+     "label": "the revelation",
+     "x": 60,
+     "y": 80,
+     "w": 680,
+     "h": 280,
+     "default": "wait, it's {text}?",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 90,
+     "y": 540,
+     "w": 620,
+     "h": 160,
+     "default": "always has been",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "rant-vs-calm",
+   "name": "rant vs unbothered",
+   "functions": [
+    "mock",
+    "deflect"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "angry",
+    "yelling",
+    "rant",
+    "calm",
+    "unbothered",
+    "argument",
+    "mad",
+    "shouting"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "≋",
+     "label": "the rant"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "—",
+     "label": "unbothered"
+    }
+   ],
+   "slots": [
+    {
+     "role": "rant",
+     "label": "the rant",
+     "x": 30,
+     "y": 110,
+     "w": 340,
+     "h": 320,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "calm",
+     "label": "the calm reply",
+     "x": 430,
+     "y": 110,
+     "w": 340,
+     "h": 320,
+     "default": "ok",
+     "size": 44
+    }
+   ]
+  },
+  {
+   "id": "mutual-pointing",
+   "name": "mutual pointing",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "same",
+    "identical",
+    "copy",
+    "both",
+    "you too",
+    "imposter",
+    "who",
+    "twins"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "☞",
+     "label": "one"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#be185d",
+     "pattern": "hatch",
+     "glyph": "☜",
+     "label": "the other"
+    }
+   ],
+   "slots": [
+    {
+     "role": "one",
+     "label": "one of them",
+     "x": 30,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "other",
+     "label": "the other",
+     "x": 430,
+     "y": 110,
+     "w": 340,
+     "h": 300,
+     "default": "also {text}",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "mislabel",
+   "name": "is this a label",
+   "functions": [
+    "mock",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "is this",
+    "label",
+    "called",
+    "mistaken",
+    "wrong name",
+    "confused",
+    "identify"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#b45309",
+     "pattern": "grid",
+     "glyph": "🦋",
+     "label": "the thing"
+    }
+   ],
+   "slots": [
+    {
+     "role": "thing",
+     "label": "the thing",
+     "x": 60,
+     "y": 90,
+     "w": 680,
+     "h": 250,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "label",
+     "label": "the wrong label",
+     "x": 60,
+     "y": 560,
+     "w": 680,
+     "h": 190,
+     "default": "is this a label?",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "flat-no",
+   "name": "flat no",
+   "functions": [
+    "deflect",
+    "concede"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "no",
+    "nope",
+    "refuse",
+    "won't",
+    "never",
+    "pass",
+    "decline"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "✕",
+     "label": "no"
+    }
+   ],
+   "slots": [
+    {
+     "role": "request",
+     "label": "the request",
+     "x": 60,
+     "y": 100,
+     "w": 680,
+     "h": 280,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "no.",
+     "size": 48
+    }
+   ]
+  },
+  {
+   "id": "mind-blown",
+   "name": "mind blown",
+   "functions": [
+    "celebrate",
+    "escalate"
+   ],
+   "register": "unhinged",
+   "target": "nobody",
+   "intensity": 4,
+   "keywords": [
+    "wow",
+    "amazing",
+    "mind",
+    "blown",
+    "incredible",
+    "whoa",
+    "realized",
+    "deep"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "diag",
+     "glyph": "✺",
+     "label": "mind blown"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "the revelation",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 46
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "mind = blown",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "smiling-pain",
+   "name": "smiling through pain",
+   "functions": [
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "pain",
+    "hurt",
+    "fine",
+    "smiling",
+    "suffering",
+    "okay",
+    "tired",
+    "exhausted",
+    "help"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "☺",
+     "label": "the smile"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "☹",
+     "label": "underneath"
+    }
+   ],
+   "slots": [
+    {
+     "role": "surface",
+     "label": "the surface",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "underneath",
+     "label": "underneath",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "screaming internally",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "escalating-concern",
+   "name": "escalating concern",
+   "functions": [
+    "escalate",
+    "callout"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 3,
+   "keywords": [
+    "right",
+    "tell me",
+    "concern",
+    "worried",
+    "promise",
+    "surely",
+    "please",
+    "confirm"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 200,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "1",
+     "label": "claim"
+    },
+    {
+     "x": 0,
+     "y": 200,
+     "w": 800,
+     "h": 200,
+     "fill": "#2563eb",
+     "pattern": "grid",
+     "glyph": "2",
+     "label": "question"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 200,
+     "fill": "#b45309",
+     "pattern": "diag",
+     "glyph": "3",
+     "label": "concern"
+    },
+    {
+     "x": 0,
+     "y": 600,
+     "w": 800,
+     "h": 200,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "!",
+     "label": "alarm"
+    }
+   ],
+   "slots": [
+    {
+     "role": "claim",
+     "label": "the claim",
+     "x": 150,
+     "y": 30,
+     "w": 610,
+     "h": 150,
+     "default": "{text}",
+     "size": 38
+    },
+    {
+     "role": "question",
+     "label": "the question",
+     "x": 150,
+     "y": 230,
+     "w": 610,
+     "h": 150,
+     "default": "right?",
+     "size": 38
+    },
+    {
+     "role": "concern",
+     "label": "the concern",
+     "x": 150,
+     "y": 430,
+     "w": 610,
+     "h": 150,
+     "default": "right??",
+     "size": 38
+    },
+    {
+     "role": "alarm",
+     "label": "the alarm",
+     "x": 150,
+     "y": 630,
+     "w": 610,
+     "h": 150,
+     "default": "tell me it's right",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "trade-offer",
+   "name": "trade offer",
+   "functions": [
+    "agree",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "trade",
+    "offer",
+    "deal",
+    "exchange",
+    "give",
+    "receive",
+    "swap",
+    "bargain"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "←",
+     "label": "i receive"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#ea580c",
+     "pattern": "hatch",
+     "glyph": "→",
+     "label": "you receive"
+    }
+   ],
+   "slots": [
+    {
+     "role": "i-receive",
+     "label": "i receive",
+     "x": 30,
+     "y": 130,
+     "w": 340,
+     "h": 320,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "you-receive",
+     "label": "you receive",
+     "x": 430,
+     "y": 130,
+     "w": 340,
+     "h": 320,
+     "default": "a firm handshake",
+     "size": 40
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 640,
+     "w": 680,
+     "h": 130,
+     "default": "trade offer",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "highway-swerve",
+   "name": "highway swerve",
+   "functions": [
+    "deflect",
+    "mock"
+   ],
+   "register": "unhinged",
+   "target": "self",
+   "intensity": 3,
+   "keywords": [
+    "swerve",
+    "exit",
+    "instead",
+    "suddenly",
+    "changed",
+    "detour",
+    "abandoned",
+    "last minute"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "grid",
+     "glyph": "⤴",
+     "label": "the swerve"
+    },
+    {
+     "x": 50,
+     "y": 80,
+     "w": 320,
+     "h": 300,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "↑",
+     "label": "straight"
+    },
+    {
+     "x": 430,
+     "y": 80,
+     "w": 320,
+     "h": 300,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "⤴",
+     "label": "exit"
+    }
+   ],
+   "slots": [
+    {
+     "role": "straight",
+     "label": "the straight path",
+     "x": 70,
+     "y": 190,
+     "w": 280,
+     "h": 170,
+     "default": "the sensible path",
+     "size": 36
+    },
+    {
+     "role": "exit",
+     "label": "the exit taken",
+     "x": 450,
+     "y": 190,
+     "w": 280,
+     "h": 170,
+     "default": "{text}",
+     "size": 36
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 580,
+     "w": 680,
+     "h": 180,
+     "default": "me, swerving",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "fancy-version",
+   "name": "fancy version",
+   "functions": [
+    "mock",
+    "escalate"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "fancy",
+    "classy",
+    "formal",
+    "posh",
+    "sophisticated",
+    "same thing",
+    "rebranded",
+    "premium"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "○",
+     "label": "plain"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#7c3aed",
+     "pattern": "diag",
+     "glyph": "♛",
+     "label": "fancy"
+    }
+   ],
+   "slots": [
+    {
+     "role": "plain",
+     "label": "the plain version",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "fancy",
+     "label": "the fancy version",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "the same thing, but fancy",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "recurring-ask",
+   "name": "recurring ask",
+   "functions": [
+    "callout",
+    "cope"
+   ],
+   "register": "deadpan",
+   "target": "nobody",
+   "intensity": 2,
+   "keywords": [
+    "again",
+    "once again",
+    "asking",
+    "still",
+    "reminder",
+    "support",
+    "please",
+    "donate"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "↻",
+     "label": "once again"
+    }
+   ],
+   "slots": [
+    {
+     "role": "ask",
+     "label": "the ask",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "once again, i am asking",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "missing-thing",
+   "name": "if i had one",
+   "functions": [
+    "cope",
+    "self-own"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 2,
+   "keywords": [
+    "if i had",
+    "missing",
+    "none",
+    "zero",
+    "wish",
+    "lack",
+    "empty",
+    "no money"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "grid",
+     "glyph": "▢",
+     "label": "the empty shelf"
+    }
+   ],
+   "slots": [
+    {
+     "role": "missing",
+     "label": "the missing thing",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 600,
+     "w": 680,
+     "h": 160,
+     "default": "this is where i'd put it, if i had one",
+     "size": 38
+    }
+   ]
+  },
+  {
+   "id": "waiting-skeleton",
+   "name": "waiting skeleton",
+   "functions": [
+    "cope",
+    "deflect"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 2,
+   "keywords": [
+    "waiting",
+    "still waiting",
+    "forever",
+    "delayed",
+    "pending",
+    "soon",
+    "eventually",
+    "loading"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "hatch",
+     "glyph": "💀",
+     "label": "still waiting"
+    }
+   ],
+   "slots": [
+    {
+     "role": "waiting-for",
+     "label": "waiting for",
+     "x": 60,
+     "y": 100,
+     "w": 680,
+     "h": 290,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "still waiting",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "panik-kalm",
+   "name": "panik / kalm / panik",
+   "functions": [
+    "cope",
+    "escalate",
+    "self-own"
+   ],
+   "register": "unhinged",
+   "target": "self",
+   "intensity": 4,
+   "keywords": [
+    "panic",
+    "calm",
+    "alarm",
+    "false alarm",
+    "worse",
+    "oh no",
+    "relief",
+    "never mind"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 266,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "!",
+     "label": "panik"
+    },
+    {
+     "x": 0,
+     "y": 266,
+     "w": 800,
+     "h": 266,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "—",
+     "label": "kalm"
+    },
+    {
+     "x": 0,
+     "y": 532,
+     "w": 800,
+     "h": 266,
+     "fill": "#be185d",
+     "pattern": "hatch",
+     "glyph": "!!",
+     "label": "panik"
+    }
+   ],
+   "slots": [
+    {
+     "role": "first-panik",
+     "label": "first panik",
+     "x": 170,
+     "y": 40,
+     "w": 590,
+     "h": 180,
+     "default": "{text}",
+     "size": 40
+    },
+    {
+     "role": "kalm",
+     "label": "the kalm",
+     "x": 170,
+     "y": 310,
+     "w": 590,
+     "h": 180,
+     "default": "oh, it's fine",
+     "size": 40
+    },
+    {
+     "role": "second-panik",
+     "label": "second panik",
+     "x": 170,
+     "y": 580,
+     "w": 590,
+     "h": 180,
+     "default": "it is not fine",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "then-vs-now",
+   "name": "then vs now",
+   "functions": [
+    "mock",
+    "self-own",
+    "cope"
+   ],
+   "register": "deadpan",
+   "target": "self",
+   "intensity": 2,
+   "keywords": [
+    "used to",
+    "back then",
+    "now",
+    "changed",
+    "decline",
+    "younger",
+    "before",
+    "after"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#0f766e",
+     "pattern": "dots",
+     "glyph": "▲",
+     "label": "then"
+    },
+    {
+     "x": 400,
+     "y": 0,
+     "w": 400,
+     "h": 800,
+     "fill": "#4b5563",
+     "pattern": "hatch",
+     "glyph": "▽",
+     "label": "now"
+    }
+   ],
+   "slots": [
+    {
+     "role": "then",
+     "label": "then",
+     "x": 30,
+     "y": 120,
+     "w": 340,
+     "h": 320,
+     "default": "me, back then",
+     "size": 40
+    },
+    {
+     "role": "now",
+     "label": "now",
+     "x": 430,
+     "y": 120,
+     "w": 340,
+     "h": 320,
+     "default": "{text}",
+     "size": 40
+    }
+   ]
+  },
+  {
+   "id": "flex-patch",
+   "name": "flex patch slap",
+   "functions": [
+    "cope",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "situation",
+   "intensity": 3,
+   "keywords": [
+    "fix",
+    "patch",
+    "tape",
+    "hack",
+    "workaround",
+    "leak",
+    "broken",
+    "temporary",
+    "duct"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 400,
+     "fill": "#ea580c",
+     "pattern": "diag",
+     "glyph": "≋",
+     "label": "the leak"
+    },
+    {
+     "x": 0,
+     "y": 400,
+     "w": 800,
+     "h": 400,
+     "fill": "#2563eb",
+     "pattern": "dots",
+     "glyph": "▬",
+     "label": "the patch"
+    }
+   ],
+   "slots": [
+    {
+     "role": "problem",
+     "label": "the problem",
+     "x": 40,
+     "y": 110,
+     "w": 720,
+     "h": 250,
+     "default": "{text}",
+     "size": 42
+    },
+    {
+     "role": "patch",
+     "label": "the patch",
+     "x": 40,
+     "y": 510,
+     "w": 720,
+     "h": 250,
+     "default": "one (1) piece of tape",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "shrug",
+   "name": "the shrug",
+   "functions": [
+    "deflect",
+    "concede"
+   ],
+   "register": "deadpan",
+   "target": "nobody",
+   "intensity": 1,
+   "keywords": [
+    "shrug",
+    "whatever",
+    "dunno",
+    "unknown",
+    "maybe",
+    "who knows",
+    "beats me",
+    "eh"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#334155",
+     "pattern": "dots",
+     "glyph": "¯\\_(·)_/¯",
+     "label": "shrug"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "¯\\_(·)_/¯",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "chefs-kiss",
+   "name": "chef's kiss",
+   "functions": [
+    "celebrate",
+    "agree"
+   ],
+   "register": "wholesome",
+   "target": "nobody",
+   "intensity": 2,
+   "keywords": [
+    "perfect",
+    "delicious",
+    "beautiful",
+    "exquisite",
+    "chef",
+    "kiss",
+    "flawless",
+    "superb"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#be185d",
+     "pattern": "dots",
+     "glyph": "✿",
+     "label": "chef's kiss"
+    }
+   ],
+   "slots": [
+    {
+     "role": "caption",
+     "label": "the perfect thing",
+     "x": 60,
+     "y": 110,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "subcaption",
+     "label": "subcaption",
+     "x": 60,
+     "y": 620,
+     "w": 680,
+     "h": 140,
+     "default": "chef's kiss",
+     "size": 42
+    }
+   ]
+  },
+  {
+   "id": "tea-sip",
+   "name": "tea sip observation",
+   "functions": [
+    "callout",
+    "mock"
+   ],
+   "register": "deadpan",
+   "target": "them",
+   "intensity": 2,
+   "keywords": [
+    "tea",
+    "sip",
+    "observation",
+    "just saying",
+    "not my business",
+    "gossip",
+    "drama",
+    "noted"
+   ],
+   "w": 800,
+   "h": 800,
+   "panels": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 800,
+     "h": 800,
+     "fill": "#7c3aed",
+     "pattern": "grid",
+     "glyph": "☕",
+     "label": "the tea"
+    }
+   ],
+   "slots": [
+    {
+     "role": "observation",
+     "label": "the observation",
+     "x": 60,
+     "y": 100,
+     "w": 680,
+     "h": 300,
+     "default": "{text}",
+     "size": 44
+    },
+    {
+     "role": "caption",
+     "label": "caption",
+     "x": 60,
+     "y": 610,
+     "w": 680,
+     "h": 150,
+     "default": "but that's none of my business",
+     "size": 38
+    }
+   ]
+  }
+ ]
+};
+</script>
+<script>
+/* reaction-prosthesis core: pure logic, no dom.
+   parser, beat grouping, transparent scorer, chat-log assignment.
+   loaded as a classic script in the browser (window.RP_CORE) and
+   required directly by node tests. */
+(function (root) {
+  "use strict";
+
+  var FUNCTIONS = ["agree", "mock", "deflect", "escalate", "concede",
+    "callout", "self-own", "celebrate", "cope"];
+  var REGISTERS = ["wholesome", "deadpan", "unhinged", "spicy", "in-group"];
+  var TARGETS = ["self", "them", "situation", "nobody"];
+
+  var EMOTION_WORDS = ["love", "hate", "angry", "furious", "amazing",
+    "terrible", "awful", "perfect", "disaster", "panic", "finally",
+    "never", "always", "worst", "best", "insane", "ridiculous",
+    "shocked", "surprised", "sorry", "please", "help", "wow", "yes",
+    "no", "wait", "what", "why", "how", "broken", "fixed", "won",
+    "lost", "dead", "alive", "fire", "chaos", "calm", "tired"];
+  var LOGISTICS_WORDS = ["ok", "okay", "sure", "yeah", "yep", "lol",
+    "haha", "brb", "gtg", "thanks", "thx", "np", "k", "cool",
+    "sounds good", "see you", "tomorrow", "later", "morning"];
+
+  function tokenize(text) {
+    return String(text || "").toLowerCase()
+      .replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+  }
+
+  /* ---------- chat log parsing ---------- */
+
+  // "name: text" lines; plain lines = unknown speaker. timestamps like
+  // "[12:03] name: text" and "12:03 name: text" are tolerated.
+  function parseLog(text) {
+    var lines = String(text || "").split(/\r?\n/);
+    var turns = [];
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      line = line.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, "")
+                 .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+/, "");
+      var m = line.match(/^([^:]{1,40}):\s+(.+)$/);
+      // a speaker name is short and has no sentence punctuation
+      if (m && !/[.!?;,]/.test(m[1]) && m[1].split(/\s+/).length <= 4) {
+        turns.push({ speaker: m[1].trim(), text: m[2].trim() });
+      } else {
+        turns.push({ speaker: "unknown", text: line });
+      }
+    });
+    return turns;
+  }
+
+  // consecutive same-speaker turns merge into one beat.
+  function groupBeats(turns) {
+    var beats = [];
+    turns.forEach(function (t) {
+      var last = beats[beats.length - 1];
+      if (last && last.speaker === t.speaker) {
+        last.texts.push(t.text);
+        last.text = last.texts.join(" ");
+      } else {
+        beats.push({ speaker: t.speaker, texts: [t.text], text: t.text });
+      }
+    });
+    beats.forEach(function (b, i) { b.index = i; });
+    return beats;
+  }
+
+  /* ---------- salience: is this beat worth an image? ---------- */
+
+  function salience(beat, catalog) {
+    var text = beat.text;
+    var tokens = tokenize(text);
+    var score = 0, reasons = [];
+    if (tokens.length >= 4) { score += 1; reasons.push("substantive length"); }
+    if (tokens.length >= 10) { score += 1; }
+    if (/[!?]/.test(text)) { score += 1; reasons.push("punctuation energy"); }
+    if (/[!?]{2,}/.test(text)) { score += 1; }
+    var caps = text.replace(/[^A-Za-z]/g, "");
+    if (caps.length >= 6 && caps === caps.toUpperCase()) {
+      score += 2; reasons.push("all caps");
+    }
+    var emo = tokens.filter(function (t) {
+      return EMOTION_WORDS.indexOf(t) >= 0;
+    });
+    if (emo.length) {
+      score += Math.min(2, emo.length);
+      reasons.push("charged words: " + emo.slice(0, 3).join(", "));
+    }
+    var lower = text.toLowerCase();
+    var logistics = LOGISTICS_WORDS.some(function (w) {
+      return lower === w || lower === w + "." || lower === w + "!";
+    });
+    if (logistics || tokens.length <= 2) {
+      score -= 3; reasons.push("short/logistics");
+    }
+    if (catalog) {
+      var best = rankCandidates(catalog, { context: text }, {})[0];
+      if (best && best.score >= 4) {
+        score += 1; reasons.push("strong archetype match: " + best.archetype.name);
+      }
+    }
+    return { score: score, reasons: reasons, silent: score < 2 };
+  }
+
+  /* ---------- transparent scorer ---------- */
+
+  // opts: {context, intent (function), register, target, intensity}
+  // corrections: {archetypeId: {up, down, notThis}}
+  function scoreArchetype(a, opts, corrections) {
+    opts = opts || {};
+    var score = 0, why = [];
+    var context = " " + String(opts.context || "").toLowerCase() + " ";
+    var hits = [];
+    (a.keywords || []).forEach(function (kw) {
+      if (context.indexOf(kw.toLowerCase()) >= 0) hits.push(kw);
+    });
+    if (hits.length) {
+      score += hits.length * 2;
+      why.push("keywords: " + hits.join(", "));
+    }
+    if (opts.intent && a.functions.indexOf(opts.intent) >= 0) {
+      score += 4; why.push("function: " + opts.intent);
+    }
+    if (opts.register && a.register === opts.register) {
+      score += 2; why.push("register: " + opts.register);
+    }
+    if (opts.target && a.target === opts.target) {
+      score += 1.5; why.push("target: " + opts.target);
+    }
+    if (opts.intensity) {
+      var d = Math.abs(a.intensity - opts.intensity);
+      if (d === 0) { score += 1; why.push("intensity match"); }
+      else if (d >= 3) { score -= 1.5; why.push("intensity far off"); }
+    }
+    var c = (corrections || {})[a.id];
+    if (c) {
+      var w = Math.min(6, (c.up || 0) * 2) - Math.min(9, (c.down || 0) * 3)
+              - Math.min(15, (c.notThis || 0) * 5);
+      if (w !== 0) {
+        score += w;
+        why.push("your corrections: " + (w > 0 ? "+" : "") + w);
+      }
+    }
+    return { archetype: a, score: score, why: why };
+  }
+
+  function rankCandidates(catalog, opts, corrections) {
+    return catalog.map(function (a) {
+      return scoreArchetype(a, opts, corrections);
+    }).sort(function (x, y) {
+      return y.score - x.score ||
+        x.archetype.id.localeCompare(y.archetype.id);
+    });
+  }
+
+  /* ---------- slot text ---------- */
+
+  function extractPhrase(text, maxLen) {
+    maxLen = maxLen || 64;
+    var t = String(text || "").trim().replace(/\s+/g, " ");
+    // prefer the first clause with some meat on it
+    var clauses = t.split(/(?<=[.!?])\s+|;\s+| — | - /).filter(Boolean);
+    var pick = clauses.find(function (c) { return c.length >= 8; }) || t;
+    pick = pick.replace(/[.!?]+$/, "");
+    if (pick.length > maxLen) {
+      pick = pick.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
+    }
+    return pick.toLowerCase();
+  }
+
+  // fill an archetype's slots from context text: {text} placeholders
+  // get the extracted phrase; if no slot asks for it, the first slot
+  // does. everything stays editable in the ui.
+  function fillSlots(a, contextText) {
+    var phrase = extractPhrase(contextText);
+    var used = false;
+    var out = {};
+    a.slots.forEach(function (s) {
+      if (s.default && s.default.indexOf("{text}") >= 0) {
+        out[s.role] = s.default.replace("{text}", phrase);
+        used = true;
+      } else {
+        out[s.role] = s.default || "";
+      }
+    });
+    if (!used && a.slots.length && phrase) {
+      out[a.slots[0].role] = phrase;
+    }
+    return out;
+  }
+
+  /* ---------- chat-log assignment ---------- */
+
+  // sequential assignment with speaker consistency, repetition
+  // penalty, and a deliberate-callback allowance: if a beat repeats
+  // a distinctive phrase from an earlier beat, reusing that beat's
+  // archetype is a callback, not a repeat, and is labeled as such.
+  function distinctivePhrases(text) {
+    var tokens = tokenize(text).filter(function (t) { return t.length >= 5; });
+    var phrases = [];
+    for (var i = 0; i + 1 < tokens.length; i++) {
+      phrases.push(tokens[i] + " " + tokens[i + 1]);
+    }
+    return phrases;
+  }
+
+  function assignBeats(beats, catalog, corrections, opts) {
+    opts = opts || {};
+    var usedCount = {};       // archetypeId -> times assigned
+    var lastUsedAt = {};      // archetypeId -> beat index
+    var speakerArchetypes = {}; // speaker -> {archetypeId: count}
+    var phraseToArchetype = {}; // distinctive phrase -> archetypeId
+
+    return beats.map(function (beat) {
+      var sal = salience(beat, catalog);
+      if (sal.silent && !opts.forceAll) {
+        return { beat: beat, silent: true, salience: sal,
+                 candidates: [], chosen: null };
+      }
+      var phrases = distinctivePhrases(beat.text);
+      var callbackId = null;
+      phrases.forEach(function (p) {
+        if (phraseToArchetype[p]) callbackId = phraseToArchetype[p];
+      });
+
+      var ranked = rankCandidates(catalog,
+        { context: beat.text, register: opts.register }, corrections)
+        .map(function (r) {
+          var score = r.score, why = r.why.slice();
+          var id = r.archetype.id;
+          var mine = (speakerArchetypes[beat.speaker] || {})[id] || 0;
+          if (mine > 0) {
+            score += 1.5;
+            why.push("speaker consistency: " + beat.speaker +
+                     " has used this before");
+          }
+          var used = usedCount[id] || 0;
+          if (used > 0) {
+            if (callbackId === id) {
+              score += 3;
+              why.push("deliberate callback: phrase repeats an earlier beat");
+            } else {
+              var gap = beat.index - (lastUsedAt[id] || 0);
+              var penalty = used * 4 + (gap <= 2 ? 3 : 0);
+              score -= penalty;
+              why.push("repetition penalty: −" + penalty +
+                       " (used " + used + "× already)");
+            }
+          }
+          return { archetype: r.archetype, score: score, why: why,
+                   callback: callbackId === id && used > 0 };
+        })
+        .sort(function (x, y) {
+          return y.score - x.score ||
+            x.archetype.id.localeCompare(y.archetype.id);
+        });
+
+      var chosen = ranked[0];
+      if (chosen) {
+        var id = chosen.archetype.id;
+        usedCount[id] = (usedCount[id] || 0) + 1;
+        lastUsedAt[id] = beat.index;
+        speakerArchetypes[beat.speaker] =
+          speakerArchetypes[beat.speaker] || {};
+        speakerArchetypes[beat.speaker][id] =
+          (speakerArchetypes[beat.speaker][id] || 0) + 1;
+        phrases.forEach(function (p) { phraseToArchetype[p] = id; });
+      }
+      return { beat: beat, silent: false, salience: sal,
+               candidates: ranked.slice(0, 5), chosen: chosen,
+               slotText: chosen ? fillSlots(chosen.archetype, beat.text) : {} };
+    });
+  }
+
+  /* ---------- text fitting (pure; renderer consumes) ---------- */
+
+  function wrapText(text, maxChars) {
+    var words = String(text || "").split(/\s+/).filter(Boolean);
+    var lines = [], line = "";
+    words.forEach(function (w) {
+      if (!line) { line = w; }
+      else if ((line + " " + w).length <= maxChars) { line += " " + w; }
+      else { lines.push(line); line = w; }
+    });
+    if (line) lines.push(line);
+    return lines.length ? lines : [""];
+  }
+
+  // pick a font size so wrapped text fits the slot box, roughly:
+  // avg glyph width ~0.52em for the system stack at these weights.
+  function fitText(text, box, baseSize) {
+    var size = baseSize || 44;
+    for (var s = size; s >= 16; s -= 2) {
+      var maxChars = Math.max(4, Math.floor(box.w / (s * 0.52)));
+      var lines = wrapText(text, maxChars);
+      if (lines.length * s * 1.15 <= box.h) {
+        return { size: s, lines: lines };
+      }
+    }
+    var maxChars2 = Math.max(4, Math.floor(box.w / (16 * 0.52)));
+    return { size: 16, lines: wrapText(text, maxChars2) };
+  }
+
+  var api = {
+    FUNCTIONS: FUNCTIONS, REGISTERS: REGISTERS, TARGETS: TARGETS,
+    tokenize: tokenize, parseLog: parseLog, groupBeats: groupBeats,
+    salience: salience, scoreArchetype: scoreArchetype,
+    rankCandidates: rankCandidates, extractPhrase: extractPhrase,
+    fillSlots: fillSlots, assignBeats: assignBeats,
+    wrapText: wrapText, fitText: fitText
+  };
+  root.RP_CORE = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* reaction-prosthesis renderer: generic svg composition from
+   catalog data. panels carry fill + pattern + glyph + label so no
+   meaning rides on color alone. same renderer in page, contact
+   sheet, storyboard, and the static fallback. */
+(function (root) {
+  "use strict";
+  var core = root.RP_CORE ||
+    (typeof require !== "undefined" ? require("./core.js") : null);
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  var PATTERNS =
+    '<pattern id="rp-hatch" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+    '<rect width="18" height="18" fill="none"/><rect width="7" height="18" fill="rgba(0,0,0,0.28)"/></pattern>' +
+    '<pattern id="rp-diag" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">' +
+    '<rect width="26" height="26" fill="none"/><rect width="5" height="26" fill="rgba(255,255,255,0.20)"/></pattern>' +
+    '<pattern id="rp-dots" width="34" height="34" patternUnits="userSpaceOnUse">' +
+    '<circle cx="9" cy="9" r="5" fill="rgba(255,255,255,0.18)"/></pattern>' +
+    '<pattern id="rp-grid" width="40" height="40" patternUnits="userSpaceOnUse">' +
+    '<path d="M40 0H0V40" fill="none" stroke="rgba(0,0,0,0.25)" stroke-width="3"/></pattern>';
+
+  var FONT = "system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+  function panelSvg(p) {
+    var out = '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w +
+      '" height="' + p.h + '" fill="' + esc(p.fill) + '"/>';
+    if (p.pattern && p.pattern !== "none") {
+      out += '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w +
+        '" height="' + p.h + '" fill="url(#rp-' + esc(p.pattern) + ')"/>';
+    }
+    out += '<rect x="' + (p.x + 3) + '" y="' + (p.y + 3) + '" width="' +
+      (p.w - 6) + '" height="' + (p.h - 6) +
+      '" fill="none" stroke="rgba(0,0,0,0.45)" stroke-width="5"/>';
+    if (p.glyph) {
+      var gs = Math.min(150, Math.max(48, p.h * 0.34));
+      out += '<text x="' + (p.x + p.w / 2) + '" y="' + (p.y + p.h / 2) +
+        '" font-family="' + FONT + '" font-size="' + gs +
+        '" font-weight="800" fill="rgba(255,255,255,0.30)" ' +
+        'text-anchor="middle" dominant-baseline="central">' +
+        esc(p.glyph) + "</text>";
+    }
+    if (p.label) {
+      out += '<g><rect x="' + (p.x + 14) + '" y="' + (p.y + 14) +
+        '" width="' + (p.label.length * 15 + 26) + '" height="38" rx="19" ' +
+        'fill="rgba(0,0,0,0.62)"/>' +
+        '<text x="' + (p.x + 27) + '" y="' + (p.y + 40) +
+        '" font-family="' + FONT + '" font-size="24" font-weight="700" ' +
+        'fill="#ffffff">' + esc(p.label) + "</text></g>";
+    }
+    return out;
+  }
+
+  function slotSvg(slot, text) {
+    if (!text) return "";
+    var fit = core.fitText(text, slot, slot.size || 44);
+    var lineH = fit.size * 1.15;
+    var totalH = fit.lines.length * lineH;
+    var startY = slot.y + (slot.h - totalH) / 2 + fit.size * 0.82;
+    var cx = slot.x + slot.w / 2;
+    var tspans = fit.lines.map(function (line, i) {
+      return '<tspan x="' + cx + '" y="' + (startY + i * lineH) + '">' +
+        esc(line) + "</tspan>";
+    }).join("");
+    return '<text font-family="' + FONT + '" font-size="' + fit.size +
+      '" font-weight="800" fill="#ffffff" stroke="rgba(0,0,0,0.85)" ' +
+      'stroke-width="' + Math.max(3, fit.size / 9) +
+      '" paint-order="stroke" stroke-linejoin="round" ' +
+      'text-anchor="middle">' + tspans + "</text>";
+  }
+
+  // slot presets for imported images
+  function presetSlots(preset, w, h) {
+    w = w || 800; h = h || 800;
+    if (preset === "top") {
+      return [{ role: "top", label: "top text", x: 40, y: 30,
+                w: w - 80, h: h * 0.28, size: 52, default: "{text}" }];
+    }
+    if (preset === "bottom") {
+      return [{ role: "bottom", label: "bottom text", x: 40,
+                y: h * 0.68, w: w - 80, h: h * 0.28, size: 52,
+                default: "{text}" }];
+    }
+    if (preset === "two-panel") {
+      return [
+        { role: "top", label: "top text", x: 40, y: 30, w: w - 80,
+          h: h * 0.3, size: 50, default: "{text}" },
+        { role: "bottom", label: "bottom text", x: 40, y: h * 0.66,
+          w: w - 80, h: h * 0.3, size: 50, default: "" }];
+    }
+    return [{ role: "free", label: "caption", x: 40, y: h * 0.7,
+              w: w - 80, h: h * 0.26, size: 50, default: "{text}" }];
+  }
+
+  // archetype + slotText {role: text} -> standalone svg string.
+  // imported archetypes carry imageHref (data url) as background.
+  function buildSvg(a, slotText, opts) {
+    opts = opts || {};
+    var w = a.w || 800, h = a.h || 800;
+    var body = "";
+    if (a.imageHref) {
+      body += '<image href="' + a.imageHref + '" x="0" y="0" width="' +
+        w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"/>';
+    }
+    (a.panels || []).forEach(function (p) { body += panelSvg(p); });
+    (a.slots || []).forEach(function (s) {
+      body += slotSvg(s, (slotText || {})[s.role]);
+    });
+    if (opts.watermark !== false) {
+      body += '<text x="' + (w - 16) + '" y="' + (h - 14) +
+        '" font-family="' + FONT + '" font-size="20" font-weight="600" ' +
+        'fill="rgba(255,255,255,0.75)" stroke="rgba(0,0,0,0.6)" ' +
+        'stroke-width="3" paint-order="stroke" text-anchor="end">' +
+        "reaction-prosthesis</text>";
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w +
+      " " + h + '" width="' + w + '" height="' + h + '" role="img" ' +
+      'aria-label="' + esc(a.name) + '"><defs>' + PATTERNS + "</defs>" +
+      '<rect width="' + w + '" height="' + h + '" fill="#101418"/>' +
+      body + "</svg>";
+  }
+
+  var api = { buildSvg: buildSvg, presetSlots: presetSlots, esc: esc };
+  root.RP_RENDER = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+/* reaction-prosthesis ui. client-side only: catalog.json + your
+   imported images (indexeddb) + corrections (localstorage).
+   nothing leaves the device; nothing auto-sends. */
+(function () {
+  "use strict";
+  var core = window.RP_CORE, render = window.RP_RENDER;
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = render.esc;
+
+  var seedCatalog = [];
+  var imported = [];           // archetype-shaped, with imageHref
+  var corrections = loadCorrections();
+  var selectedIntent = "", selectedRegister = "";
+  var chatAssigned = null;     // last storyboard state
+
+  function catalog() { return seedCatalog.concat(imported); }
+
+  /* ---------- persistence ---------- */
+  function loadCorrections() {
+    try {
+      return JSON.parse(localStorage.getItem("rp-corrections") || "{}");
+    } catch (e) { return {}; }
+  }
+  function saveCorrections() {
+    try {
+      localStorage.setItem("rp-corrections", JSON.stringify(corrections));
+    } catch (e) { /* private mode: corrections just don't persist */ }
+  }
+  function correct(id, kind) {
+    corrections[id] = corrections[id] || { up: 0, down: 0, notThis: 0 };
+    corrections[id][kind] += 1;
+    saveCorrections();
+  }
+
+  var dbPromise = null;
+  function db() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req = indexedDB.open("reaction-prosthesis", 1);
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore("templates", { keyPath: "id" });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return dbPromise;
+  }
+  function idbAll() {
+    return db().then(function (d) {
+      return new Promise(function (resolve, reject) {
+        var req = d.transaction("templates").objectStore("templates")
+          .getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    }).catch(function () { return []; });
+  }
+  function idbPut(t) {
+    return db().then(function (d) {
+      return new Promise(function (resolve, reject) {
+        var tx = d.transaction("templates", "readwrite");
+        tx.objectStore("templates").put(t);
+        tx.oncomplete = resolve; tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function idbDelete(id) {
+    return db().then(function (d) {
+      return new Promise(function (resolve, reject) {
+        var tx = d.transaction("templates", "readwrite");
+        tx.objectStore("templates").delete(id);
+        tx.oncomplete = resolve; tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  /* ---------- png export ---------- */
+  function svgToPngBlob(svg, size) {
+    size = size || 1000;
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(
+        new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+      var img = new Image();
+      img.onload = function () {
+        var scale = size / (img.naturalWidth || 800);
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round((img.naturalWidth || 800) * scale);
+        canvas.height = Math.round((img.naturalHeight || 800) * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0,
+          canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob(function (b) {
+          b ? resolve(b) : reject(new Error("png encode failed"));
+        }, "image/png");
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("svg rasterize failed"));
+      };
+      img.src = url;
+    });
+  }
+  function download(blob, name) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function copyPng(svg, statusEl) {
+    svgToPngBlob(svg).then(function (blob) {
+      if (navigator.clipboard && window.ClipboardItem) {
+        return navigator.clipboard.write(
+          [new ClipboardItem({ "image/png": blob })]).then(function () {
+          statusEl.textContent = "copied. paste it where the moment is.";
+        });
+      }
+      download(blob, "reaction.png");
+      statusEl.textContent =
+        "clipboard image write unavailable here — downloaded instead.";
+    }).catch(function (e) {
+      statusEl.textContent = "copy failed (" + e.message +
+        ") — try download png.";
+    });
+  }
+
+  /* ---------- shared card ---------- */
+  function slotFieldsHtml(a, slotText) {
+    return a.slots.map(function (s) {
+      return '<div class="slotfield"><label for="">' + esc(s.label) +
+        '</label><input type="text" data-slot="' + esc(s.role) +
+        '" value="' + esc(slotText[s.role] || "") + '"></div>';
+    }).join("");
+  }
+  function readSlots(cardEl, a) {
+    var out = {};
+    a.slots.forEach(function (s) {
+      var input = cardEl.querySelector('[data-slot="' + s.role + '"]');
+      out[s.role] = input ? input.value : "";
+    });
+    return out;
+  }
+  function whyHtml(why) {
+    if (!why || !why.length) {
+      return '<div class="why"><span>no strong signal — a guess</span></div>';
+    }
+    return '<div class="why">' + why.map(function (w) {
+      return "<span>" + esc(w) + "</span>";
+    }).join("") + "</div>";
+  }
+
+  /* ---------- live mode ---------- */
+  function buildChips(el, values, get, set) {
+    el.innerHTML = values.map(function (v) {
+      return '<button type="button" class="chip" data-v="' + esc(v) +
+        '" aria-pressed="false"><span class="mark" aria-hidden="true">' +
+        '</span>' + esc(v) + "</button>";
+    }).join("");
+    el.addEventListener("click", function (e) {
+      var btn = e.target.closest(".chip");
+      if (!btn) return;
+      set(get() === btn.dataset.v ? "" : btn.dataset.v);
+      el.querySelectorAll(".chip").forEach(function (c) {
+        var on = c.dataset.v === get();
+        c.setAttribute("aria-pressed", on ? "true" : "false");
+        c.querySelector(".mark").textContent = on ? "✓ " : "";
+      });
+    });
+  }
+
+  function runLive() {
+    var context = $("#live-context").value.trim();
+    var status = $("#live-status");
+    if (!context && !selectedIntent) {
+      status.textContent = "give me a moment, or at least an intent chip.";
+      return;
+    }
+    var intensity = parseInt($("#live-intensity").value, 10) || 0;
+    var ranked = core.rankCandidates(catalog(), {
+      context: context, intent: selectedIntent || undefined,
+      register: selectedRegister || undefined,
+      target: $("#live-target").value || undefined,
+      intensity: intensity || undefined
+    }, corrections).slice(0, 3);
+    status.textContent = "three gestures, reasons showing. " +
+      "edit the words, then copy — nothing sends itself.";
+    var wrap = $("#live-results");
+    wrap.innerHTML = "";
+    ranked.forEach(function (r) {
+      var a = r.archetype;
+      var slotText = core.fillSlots(a, context);
+      var card = document.createElement("article");
+      card.className = "card";
+      card.innerHTML =
+        "<h3>" + esc(a.name) + "</h3>" +
+        '<p class="meta">' + esc(a.functions.join(" · ")) + " — " +
+        esc(a.register) + ", aimed at " + esc(a.target) +
+        ", intensity " + a.intensity + "/5 · score " +
+        (Math.round(r.score * 10) / 10) + "</p>" +
+        '<div class="preview">' + render.buildSvg(a, slotText) + "</div>" +
+        whyHtml(r.why) + slotFieldsHtml(a, slotText) +
+        '<div class="actions">' +
+        '<button type="button" data-act="copy">copy png</button>' +
+        '<button type="button" data-act="download">download png</button>' +
+        "</div>" +
+        '<div class="feedback">' +
+        '<button type="button" data-act="up" aria-label="good match">👍 yes</button>' +
+        '<button type="button" data-act="down" aria-label="bad match">👎 meh</button>' +
+        '<button type="button" data-act="notThis">not this</button>' +
+        "</div>";
+      function refresh() {
+        card.querySelector(".preview").innerHTML =
+          render.buildSvg(a, readSlots(card, a));
+      }
+      card.addEventListener("input", refresh);
+      card.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-act]");
+        if (!btn) return;
+        var act = btn.dataset.act;
+        var svg = render.buildSvg(a, readSlots(card, a));
+        if (act === "copy") copyPng(svg, status);
+        else if (act === "download") {
+          svgToPngBlob(svg).then(function (b) {
+            download(b, a.id + ".png");
+            status.textContent = "downloaded " + a.id + ".png";
+          });
+        } else if (act === "up" || act === "down" || act === "notThis") {
+          correct(a.id, act);
+          status.textContent = act === "up"
+            ? "noted — " + a.name + " weighs more next time."
+            : "noted — " + a.name + " weighs less next time." +
+              (act === "notThis" ? " re-rolling…" : "");
+          if (act === "notThis") runLive();
+        }
+      });
+      wrap.appendChild(card);
+    });
+  }
+
+  /* ---------- chat log mode ---------- */
+  function runChat() {
+    var text = $("#chat-input").value;
+    var status = $("#chat-status");
+    var turns = core.parseLog(text);
+    if (!turns.length) {
+      status.textContent = "paste a log first.";
+      return;
+    }
+    var beats = core.groupBeats(turns);
+    chatAssigned = core.assignBeats(beats, catalog(), corrections, {});
+    chatAssigned.forEach(function (entry) { entry.pick = 0; });
+    var silent = chatAssigned.filter(function (e) { return e.silent; }).length;
+    status.textContent = beats.length + " beats, " +
+      (beats.length - silent) + " with images, " + silent +
+      " silent. swap any beat through its candidates; edits stick.";
+    $("#chat-sheet").disabled = false;
+    $("#chat-html").disabled = false;
+    renderChat();
+  }
+
+  function renderChat() {
+    var wrap = $("#chat-results");
+    wrap.innerHTML = "";
+    chatAssigned.forEach(function (entry, i) {
+      var el = document.createElement("article");
+      el.className = "beat" + (entry.silent ? " silent" : "");
+      var head = '<p class="who">' + esc(entry.beat.speaker) + "</p>" +
+        '<p class="said">' + esc(entry.beat.text) + "</p>";
+      if (entry.silent) {
+        el.innerHTML = head + '<p class="silence">— silence — ' +
+          esc(entry.salience.reasons.join("; ") ||
+            "low salience") + "</p>" +
+          '<button type="button" data-act="force">give it an image anyway</button>';
+        el.addEventListener("click", function (e) {
+          if (!e.target.closest('[data-act="force"]')) return;
+          var ranked = core.rankCandidates(catalog(),
+            { context: entry.beat.text }, corrections).slice(0, 5);
+          entry.silent = false;
+          entry.candidates = ranked;
+          entry.chosen = ranked[0];
+          entry.pick = 0;
+          entry.slotText = core.fillSlots(ranked[0].archetype,
+            entry.beat.text);
+          renderChat();
+        });
+        wrap.appendChild(el);
+        return;
+      }
+      var cand = entry.candidates[entry.pick % entry.candidates.length];
+      var a = cand.archetype;
+      if (!entry.slotText || entry.slotFor !== a.id) {
+        entry.slotText = core.fillSlots(a, entry.beat.text);
+        entry.slotFor = a.id;
+      }
+      el.innerHTML = head +
+        '<div class="preview">' +
+        render.buildSvg(a, entry.slotText) + "</div>" +
+        '<p class="meta">' + esc(a.name) + " · candidate " +
+        ((entry.pick % entry.candidates.length) + 1) + " of " +
+        entry.candidates.length + "</p>" + whyHtml(cand.why) +
+        slotFieldsHtml(a, entry.slotText) +
+        '<div class="row">' +
+        '<button type="button" data-act="swap">swap to next candidate</button>' +
+        '<button type="button" data-act="copy">copy png</button>' +
+        '<button type="button" data-act="silence">make it silent</button>' +
+        "</div>";
+      el.addEventListener("input", function () {
+        entry.slotText = readSlots(el, a);
+        el.querySelector(".preview").innerHTML =
+          render.buildSvg(a, entry.slotText);
+      });
+      el.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-act]");
+        if (!btn) return;
+        if (btn.dataset.act === "swap") {
+          entry.pick += 1;
+          entry.slotFor = null;
+          renderChat();
+        } else if (btn.dataset.act === "copy") {
+          copyPng(render.buildSvg(a, entry.slotText), $("#chat-status"));
+        } else if (btn.dataset.act === "silence") {
+          entry.silent = true;
+          entry.salience = { reasons: ["you chose silence"] };
+          renderChat();
+        }
+      });
+      wrap.appendChild(el);
+    });
+  }
+
+  function chatSvgs() {
+    return chatAssigned.filter(function (e) { return !e.silent; })
+      .map(function (entry) {
+        var cand = entry.candidates[entry.pick % entry.candidates.length];
+        return { entry: entry, archetype: cand.archetype,
+                 svg: render.buildSvg(cand.archetype, entry.slotText) };
+      });
+  }
+
+  function exportContactSheet() {
+    var items = chatSvgs();
+    if (!items.length) return;
+    var cols = Math.min(3, items.length);
+    var cell = 520, labelH = 64;
+    var rows = Math.ceil(items.length / cols);
+    var canvas = document.createElement("canvas");
+    canvas.width = cols * cell;
+    canvas.height = rows * (cell + labelH);
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#101418";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#e8edf2";
+    ctx.font = "600 26px system-ui, sans-serif";
+    var pending = items.length;
+    items.forEach(function (item, i) {
+      var x = (i % cols) * cell, y = Math.floor(i / cols) * (cell + labelH);
+      var url = URL.createObjectURL(
+        new Blob([item.svg], { type: "image/svg+xml;charset=utf-8" }));
+      var img = new Image();
+      img.onload = function () {
+        ctx.drawImage(img, x + 10, y + 10, cell - 20, cell - 20);
+        URL.revokeObjectURL(url);
+        var label = item.entry.beat.speaker + ": " +
+          item.entry.beat.text.slice(0, 44);
+        ctx.fillText(label, x + 14, y + cell + 40, cell - 28);
+        if (--pending === 0) {
+          canvas.toBlob(function (b) {
+            download(b, "reaction-storyboard.png");
+            $("#chat-status").textContent = "contact sheet downloaded.";
+          }, "image/png");
+        }
+      };
+      img.src = url;
+    });
+  }
+
+  function exportStoryboardHtml() {
+    var stamp = new Date().toISOString();
+    var body = chatAssigned.map(function (entry) {
+      var head = "<h2>" + esc(entry.beat.speaker) + "</h2><p>" +
+        esc(entry.beat.text) + "</p>";
+      if (entry.silent) return "<section>" + head +
+        "<p><em>— silence —</em></p></section>";
+      var cand = entry.candidates[entry.pick % entry.candidates.length];
+      return "<section>" + head +
+        render.buildSvg(cand.archetype, entry.slotText) +
+        "<p>" + esc(cand.archetype.name) + " · " +
+        esc(cand.why.join("; ")) + "</p></section>";
+    }).join("\n");
+    var html = "<!doctype html><html lang=\"en\"><head><meta charset=" +
+      "\"utf-8\"><meta name=\"viewport\" content=\"width=device-width," +
+      "initial-scale=1\"><title>reaction storyboard</title><style>" +
+      "body{font-family:system-ui,sans-serif;background:#101418;" +
+      "color:#e8edf2;max-width:640px;margin:0 auto;padding:20px}" +
+      "svg{width:100%;height:auto;border-radius:12px}" +
+      "section{margin:28px 0}</style></head><body>" +
+      "<h1>reaction storyboard</h1><p>generated " + stamp +
+      " by reaction-prosthesis</p>" + body + "<!-- static fallback built 2026-12-22T02:29:47.771Z from commit 4c1e2e1 -->
+</body></html>";
+    download(new Blob([html], { type: "text/html" }),
+      "reaction-storyboard.html");
+    $("#chat-status").textContent = "storyboard html downloaded.";
+  }
+
+  /* ---------- import mode ---------- */
+  function fileToTemplate(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var name = file.name.replace(/\.[^.]+$/, "")
+            .replace(/[-_]+/g, " ").toLowerCase();
+          resolve({
+            id: "imported-" + Date.now().toString(36) + "-" +
+              Math.random().toString(36).slice(2, 7),
+            name: name || "imported template",
+            functions: ["mock"], register: "deadpan",
+            target: "situation", intensity: 3,
+            keywords: name.split(/\s+/).filter(Boolean),
+            w: 800, h: 800, panels: [],
+            imageHref: reader.result,
+            slotPreset: "bottom",
+            slots: render.presetSlots("bottom", 800, 800),
+            imported: true
+          });
+        };
+        img.onerror = reject;
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function optionsHtml(values, current) {
+    return values.map(function (v) {
+      return '<option value="' + esc(v) + '"' +
+        (v === current ? " selected" : "") + ">" + esc(v) + "</option>";
+    }).join("");
+  }
+
+  function renderImported() {
+    var wrap = $("#import-list");
+    wrap.innerHTML = "";
+    if (!imported.length) {
+      wrap.innerHTML = '<p class="note">no imported templates yet — ' +
+        "the abstract seed catalog (" + seedCatalog.length +
+        " archetypes) is carrying the load.</p>";
+      return;
+    }
+    imported.forEach(function (t) {
+      var card = document.createElement("article");
+      card.className = "card";
+      card.innerHTML =
+        '<div class="preview">' +
+        render.buildSvg(t, core.fillSlots(t, t.name)) + "</div>" +
+        '<div class="taggrid">' +
+        '<label>name<input type="text" data-f="name" value="' +
+        esc(t.name) + '"></label>' +
+        '<label>function<select data-f="function">' +
+        optionsHtml(core.FUNCTIONS, t.functions[0]) + "</select></label>" +
+        '<label>register<select data-f="register">' +
+        optionsHtml(core.REGISTERS, t.register) + "</select></label>" +
+        '<label>target<select data-f="target">' +
+        optionsHtml(core.TARGETS, t.target) + "</select></label>" +
+        '<label>slot preset<select data-f="slotPreset">' +
+        optionsHtml(["top", "bottom", "two-panel", "free"],
+          t.slotPreset || "bottom") + "</select></label>" +
+        '<label>keywords (comma separated)<input type="text" ' +
+        'data-f="keywords" value="' + esc(t.keywords.join(", ")) +
+        '"></label></div>' +
+        '<div class="actions">' +
+        '<button type="button" data-act="save">save tags</button>' +
+        '<button type="button" data-act="delete">remove</button></div>';
+      card.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-act]");
+        if (!btn) return;
+        if (btn.dataset.act === "delete") {
+          imported = imported.filter(function (x) { return x.id !== t.id; });
+          idbDelete(t.id).then(renderImported);
+          $("#import-status").textContent = "removed " + t.name + ".";
+        } else if (btn.dataset.act === "save") {
+          var get = function (f) {
+            return card.querySelector('[data-f="' + f + '"]').value;
+          };
+          t.name = get("name").trim() || t.name;
+          t.functions = [get("function")];
+          t.register = get("register");
+          t.target = get("target");
+          t.slotPreset = get("slotPreset");
+          t.slots = render.presetSlots(t.slotPreset, t.w, t.h);
+          t.keywords = get("keywords").split(",")
+            .map(function (s) { return s.trim().toLowerCase(); })
+            .filter(Boolean);
+          idbPut(t).then(renderImported);
+          $("#import-status").textContent =
+            "saved. " + t.name + " is in the scoring pool.";
+        }
+      });
+      wrap.appendChild(card);
+    });
+  }
+
+  function importFiles(files) {
+    var images = Array.prototype.filter.call(files, function (f) {
+      return f.type.indexOf("image/") === 0;
+    });
+    if (!images.length) {
+      $("#import-status").textContent = "no image files in that drop.";
+      return;
+    }
+    Promise.all(images.map(fileToTemplate)).then(function (templates) {
+      return Promise.all(templates.map(idbPut)).then(function () {
+        imported = imported.concat(templates);
+        renderImported();
+        $("#import-status").textContent = templates.length +
+          " template(s) imported and stored on this device. " +
+          "tag them below so the scorer can find them.";
+      });
+    }).catch(function (e) {
+      $("#import-status").textContent = "import failed: " + e.message;
+    });
+  }
+
+  function exportCatalog() {
+    var payload = {
+      kind: "reaction-prosthesis-catalog-export", version: 1,
+      exportedAt: new Date().toISOString(),
+      corrections: corrections, imported: imported
+    };
+    download(new Blob([JSON.stringify(payload, null, 1)],
+      { type: "application/json" }), "reaction-prosthesis-catalog.json");
+    $("#import-status").textContent =
+      "catalog exported (imported templates + corrections).";
+  }
+
+  function importCatalog(file) {
+    file.text().then(function (text) {
+      var payload = JSON.parse(text);
+      var incoming = payload.imported || payload.archetypes || [];
+      var byId = {};
+      imported.forEach(function (t) { byId[t.id] = t; });
+      incoming.forEach(function (t) {
+        if (t && t.id && t.imageHref) byId[t.id] = t;
+      });
+      imported = Object.keys(byId).map(function (k) { return byId[k]; });
+      if (payload.corrections) {
+        corrections = Object.assign({}, corrections, payload.corrections);
+        saveCorrections();
+      }
+      return Promise.all(imported.map(idbPut));
+    }).then(function () {
+      renderImported();
+      $("#import-status").textContent =
+        "catalog imported and merged by id.";
+    }).catch(function (e) {
+      $("#import-status").textContent = "catalog import failed: " +
+        e.message;
+    });
+  }
+
+  /* ---------- wiring ---------- */
+  function switchMode(mode) {
+    document.querySelectorAll(".tabs [data-mode]").forEach(function (b) {
+      b.setAttribute("aria-selected",
+        b.dataset.mode === mode ? "true" : "false");
+    });
+    ["live", "chat", "import"].forEach(function (m) {
+      $("#mode-" + m).hidden = m !== mode;
+    });
+  }
+
+  function init() {
+    document.querySelectorAll(".tabs [data-mode]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        switchMode(b.dataset.mode);
+      });
+    });
+    buildChips($("#intent-chips"), core.FUNCTIONS,
+      function () { return selectedIntent; },
+      function (v) { selectedIntent = v; });
+    buildChips($("#register-chips"), core.REGISTERS,
+      function () { return selectedRegister; },
+      function (v) { selectedRegister = v; });
+    $("#live-go").addEventListener("click", runLive);
+    $("#live-context").addEventListener("keydown", function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") runLive();
+    });
+    $("#live-intensity").addEventListener("input", function (e) {
+      $("#intensity-out").textContent =
+        e.target.value === "0" ? "any" : e.target.value + "/5";
+    });
+    $("#reset-corrections").addEventListener("click", function () {
+      corrections = {};
+      saveCorrections();
+      $("#live-status").textContent = "corrections forgotten.";
+    });
+    $("#chat-go").addEventListener("click", runChat);
+    $("#chat-sheet").addEventListener("click", exportContactSheet);
+    $("#chat-html").addEventListener("click", exportStoryboardHtml);
+
+    var dz = $("#dropzone"), picker = $("#file-pick");
+    dz.addEventListener("click", function () { picker.click(); });
+    dz.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") picker.click();
+    });
+    picker.addEventListener("change", function () {
+      importFiles(picker.files); picker.value = "";
+    });
+    ["dragenter", "dragover"].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) {
+        e.preventDefault(); dz.classList.add("drag");
+      });
+    });
+    ["dragleave", "drop"].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) {
+        e.preventDefault(); dz.classList.remove("drag");
+      });
+    });
+    dz.addEventListener("drop", function (e) {
+      importFiles(e.dataTransfer.files);
+    });
+    $("#catalog-export").addEventListener("click", exportCatalog);
+    $("#catalog-import").addEventListener("change", function (e) {
+      if (e.target.files[0]) importCatalog(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    var catalogReady = window.RP_CATALOG
+      ? Promise.resolve(window.RP_CATALOG)
+      : fetch("/catalog.json").then(function (r) { return r.json(); })
+          .catch(function () { return fetch("catalog.json")
+            .then(function (r) { return r.json(); }); });
+    catalogReady.then(function (data) {
+      seedCatalog = data.archetypes || data;
+      return idbAll();
+    }).then(function (stored) {
+      imported = stored;
+      renderImported();
+      $("#live-status").textContent = seedCatalog.length +
+        " seed archetypes loaded" +
+        (imported.length ? " + " + imported.length + " imported." : ".");
+    }).catch(function (e) {
+      $("#live-status").textContent = "catalog failed to load: " +
+        e.message;
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else { init(); }
+})();
+
+</script>
+</body>
+</html>
