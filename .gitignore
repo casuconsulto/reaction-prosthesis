@@ -1,0 +1,11 @@
+# oz's collection: never committed, never published without his call.
+# default ingest out is ~/workspace/reaction-prosthesis-collection
+# (outside this repo); these cover --out pointed inside the tree.
+/collection/
+/ingest-out/
+/albums/
+/derivatives/
+/thumbs/
+/contact/
+/manifest.json
+/catalog-stubs.json

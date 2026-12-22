@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+"""bulk ingest for the reaction-prosthesis collection.
+
+takes album zips / directories (e.g. Google Photos album downloads,
+3,000+ items), dedupes exact copies by sha256 across albums, clusters
+near-duplicates (variants / recompressions of one archetype) by
+perceptual dhash, writes downscaled derivatives + thumbnails,
+paginated contact sheets, a manifest, and catalog stubs in
+classification-queue shape for a later batched tagging pass.
+
+streaming: one file at a time, manifest flushed atomically as it goes,
+rerun resumes by hash and merges provenance instead of redoing work.
+collection output lives outside the deployed tree by default and must
+never be committed to the public repo or published to the dev site
+without oz's explicit call.
+
+usage:
+  tools/ingest album1.zip album2.zip album3/ \
+      --out ~/workspace/reaction-prosthesis-collection
+"""
+import argparse
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PIL import Image, ImageOps
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+VIDEO_EXTS = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".3gp"}
+SIDECAR_EXTS = {".json"}
+CHUNK = 1024 * 256
+
+
+def now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def slugify(text):
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug or "album"
+
+
+def clean_name(filename):
+    stem = Path(filename).stem
+    name = re.sub(r"[-_]+", " ", stem)
+    name = re.sub(r"\s+", " ", name).strip().lower()
+    return name or "imported template"
+
+
+def category_of(path_str):
+    ext = Path(path_str).suffix.lower()
+    if ext in IMAGE_EXTS:
+        return "image"
+    if ext in VIDEO_EXTS:
+        return "video"
+    if ext in SIDECAR_EXTS:
+        return "sidecar"
+    return "unsupported"
+
+
+def dhash64(img):
+    """64-bit difference hash: 9x8 grayscale, bit = left brighter."""
+    small = img.convert("L").resize((9, 8), Image.LANCZOS)
+    px = list(small.getdata())
+    bits = 0
+    for row in range(8):
+        for col in range(8):
+            bits = (bits << 1) | (1 if px[row * 9 + col] > px[row * 9 + col + 1] else 0)
+    return bits
+
+
+def flatten(img):
+    if img.mode in ("RGBA", "LA", "P"):
+        img = img.convert("RGBA")
+        bg = Image.new("RGB", img.size, (255, 255, 255))
+        bg.paste(img, mask=img.split()[3])
+        return bg
+    return img.convert("RGB")
+
+
+def save_jpeg(img, dest, max_dim, quality):
+    out = flatten(img)
+    out.thumbnail((max_dim, max_dim), Image.LANCZOS)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    out.save(dest, "JPEG", quality=quality, optimize=True)
+    return out.size
+
+
+class Manifest:
+    def __init__(self, out_dir):
+        self.out = Path(out_dir)
+        self.path = self.out / "manifest.json"
+        self.items = {}       # sha256 -> item dict
+        self.failures = []
+        if self.path.exists():
+            try:
+                data = json.loads(self.path.read_text())
+                for item in data.get("items", []):
+                    self.items[item["hash"]] = item
+                self.failures = data.get("failures", [])
+            except (ValueError, KeyError):
+                pass  # corrupt manifest: start fresh, derivatives re-derive
+
+    def flush(self, counts, status="in-progress", clusters=None):
+        self.out.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "kind": "reaction-prosthesis-collection-manifest",
+            "version": 1,
+            "status": status,
+            "updated_at": now_iso(),
+            "counts": counts,
+            "totals": {
+                "items": len(self.items),
+                "clusters": len(clusters) if clusters else None,
+                "provenance_entries": sum(
+                    len(i.get("provenance", [])) for i in self.items.values()),
+            },
+            "clusters": clusters or [],
+            "failures": self.failures,
+            "items": sorted(self.items.values(), key=lambda i: i["hash"]),
+        }
+        tmp = self.path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, indent=1))
+        os.replace(tmp, self.path)
+
+
+def iter_entries(inputs):
+    """yield (album, source_label, rel_path, open_binary_callable)."""
+    for raw in inputs:
+        p = Path(raw).expanduser()
+        if p.is_dir():
+            album = p.name
+            for f in sorted(x for x in p.rglob("*") if x.is_file()):
+                rel = str(f.relative_to(p))
+                yield album, str(p), rel, (lambda f=f: open(f, "rb"))
+        elif p.suffix.lower() == ".zip" and p.is_file():
+            album = p.stem
+            zf = zipfile.ZipFile(p)
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                yield album, str(p), info.filename, \
+                    (lambda info=info, zf=zf: zf.open(info))
+        elif p.is_file():
+            yield p.parent.name, str(p.parent), p.name, \
+                (lambda p=p: open(p, "rb"))
+        else:
+            raise SystemExit("input not found: %s" % raw)
+
+
+def spool_and_hash(open_fn, tmp_dir):
+    """stream one entry to a temp file, hashing in chunks."""
+    h = hashlib.sha256()
+    size = 0
+    fd, tmp_name = tempfile.mkstemp(dir=tmp_dir, prefix="entry-")
+    with os.fdopen(fd, "wb") as tmp, open_fn() as src:
+        while True:
+            chunk = src.read(CHUNK)
+            if not chunk:
+                break
+            h.update(chunk)
+            tmp.write(chunk)
+            size += len(chunk)
+    return h.hexdigest(), size, Path(tmp_name)
+
+
+def process_image(tmp_path, digest, size, ext, out, args):
+    """decode one image, write derivative + thumbnail, return item fields."""
+    shard = digest[:2]
+    deriv_rel = "derivatives/%s/%s.jpg" % (shard, digest)
+    thumb_rel = "thumbs/%s/%s.jpg" % (shard, digest)
+    notes = []
+    with Image.open(tmp_path) as im:
+        fmt = im.format
+        frames = getattr(im, "n_frames", 1)
+        animated = frames > 1
+        im.seek(0)
+        oriented = ImageOps.exif_transpose(im)
+        if oriented.size != im.size:
+            notes.append("exif orientation applied")
+        width, height = oriented.size
+        dh = dhash64(oriented)
+        if animated and ext == ".gif" and size <= args.gif_keep_max_bytes:
+            deriv_rel = "derivatives/%s/%s.gif" % (shard, digest)
+            dest = out / deriv_rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tmp_path, dest)
+            deriv_size = (width, height)
+            notes.append("animated gif kept as-is (%d frames)" % frames)
+        else:
+            if animated:
+                notes.append(
+                    "animated image reduced to first frame (%d frames)" % frames)
+            deriv_size = save_jpeg(oriented, out / deriv_rel,
+                                   args.max_dim, 85)
+        thumb_size = save_jpeg(oriented, out / thumb_rel,
+                               args.thumb_dim, 80)
+    return {
+        "hash": digest,
+        "dhash": "%016x" % dh,
+        "cluster": None,
+        "is_canonical": False,
+        "provenance": [],
+        "albums": [],
+        "original": {
+            "size_bytes": size, "width": width, "height": height,
+            "format": fmt, "animated": animated, "frames": frames,
+        },
+        "derivative": deriv_rel,
+        "derivative_size": {"width": deriv_size[0], "height": deriv_size[1]},
+        "thumbnail": thumb_rel,
+        "thumbnail_size": {"width": thumb_size[0], "height": thumb_size[1]},
+        "notes": notes,
+    }
+
+
+def cluster_items(items, max_distance):
+    """union-find over dhash hamming distance, banded candidate lookup.
+
+    64 bits split into 8 bands of 8; two hashes within max_distance<=6
+    must share at least two whole bands, so band buckets give every
+    candidate pair without an O(n^2) scan at 3,000+ items.
+    """
+    hashes = list(items.keys())
+    parent = {h: h for h in hashes}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    bands = {}
+    for h in hashes:
+        dh = int(items[h]["dhash"], 16)
+        for b in range(8):
+            key = (b, (dh >> (b * 8)) & 0xFF)
+            for other in bands.get(key, []):
+                odh = int(items[other]["dhash"], 16)
+                if bin(dh ^ odh).count("1") <= max_distance:
+                    union(h, other)
+            bands.setdefault(key, []).append(h)
+
+    groups = {}
+    for h in hashes:
+        groups.setdefault(find(h), []).append(h)
+
+    clusters = []
+    for members in groups.values():
+        def rank(h):
+            o = items[h]["original"]
+            return (o["width"] * o["height"], o["size_bytes"])
+        canonical = max(members, key=rank)
+        cid = "cluster-" + canonical[:12]
+        for h in members:
+            items[h]["cluster"] = cid
+            items[h]["is_canonical"] = (h == canonical)
+        variants = sorted(m for m in members if m != canonical)
+        items[canonical]["cluster_variants"] = variants
+        clusters.append({
+            "id": cid, "canonical": canonical,
+            "members": sorted(members), "size": len(members),
+        })
+    clusters.sort(key=lambda c: (-c["size"], c["id"]))
+    return clusters
+
+
+def catalog_stubs(items):
+    stubs = []
+    for item in sorted(items.values(), key=lambda i: i["hash"]):
+        first = item["provenance"][0] if item["provenance"] else {}
+        name = clean_name(first.get("filename", "imported template"))
+        keywords = [t for t in name.split()
+                    if len(t) >= 3 and not t.isdigit()]
+        stubs.append({
+            "id": "imported-" + item["hash"][:12],
+            "name": name,
+            "source": "import",
+            "albums": item["albums"],
+            "hash": item["hash"],
+            "dhash": item["dhash"],
+            "cluster": item["cluster"],
+            "is_canonical": item["is_canonical"],
+            "image": item["derivative"],
+            "thumbnail": item["thumbnail"],
+            "w": item["derivative_size"]["width"],
+            "h": item["derivative_size"]["height"],
+            "kind": "unknown",
+            "functions": [],
+            "register": "",
+            "target": "",
+            "intensity": None,
+            "keywords": keywords,
+            "slotPreset": "free",
+            "slots": [{
+                "role": "free", "label": "caption",
+                "x": 40, "y": round(item["derivative_size"]["height"] * 0.7),
+                "w": max(40, item["derivative_size"]["width"] - 80),
+                "h": round(item["derivative_size"]["height"] * 0.26),
+                "size": 50, "default": "{text}",
+            }],
+            "classification": {
+                "status": "unclassified", "confidence": None,
+                "provenance": None, "suggested": None, "ratified": False,
+            },
+        })
+    return {
+        "kind": "reaction-prosthesis-catalog-stubs",
+        "version": 1,
+        "generated_at": now_iso(),
+        "note": "classification queue: kind is template / filled-instance / "
+                "reaction-face / unknown; a batched classifier fills "
+                "suggested + confidence, oz ratifies samples.",
+        "archetypes": stubs,
+    }
+
+
+CONTACT_CSS = (
+    "body{font-family:system-ui,sans-serif;background:#101418;color:#e8edf2;"
+    "margin:0;padding:16px}h1{font-size:20px;text-transform:lowercase}"
+    ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));"
+    "gap:12px}figure{margin:0;background:#171d24;border-radius:10px;padding:8px}"
+    "img{width:100%;height:150px;object-fit:contain;background:#fff;"
+    "border-radius:6px}figcaption{font-size:11px;word-break:break-all;"
+    "margin-top:6px}.badge{display:inline-block;border:1px solid #8a97a5;"
+    "border-radius:999px;padding:0 6px;margin-top:4px}a{color:#9fd0ff}"
+)
+
+
+def write_contact_sheets(out, items, page_size):
+    contact = out / "contact"
+    contact.mkdir(parents=True, exist_ok=True)
+    for stale in contact.glob("*.html"):
+        stale.unlink()
+    by_album = {}
+    for item in items.values():
+        for prov in item["provenance"]:
+            by_album.setdefault(prov["album"], []).append((prov, item))
+    index_links = []
+    used_slugs = {}
+    for album in sorted(by_album):
+        entries = sorted(by_album[album],
+                         key=lambda e: e[0]["path"].lower())
+        slug = slugify(album)
+        if slug in used_slugs and used_slugs[slug] != album:
+            slug = slug + "-" + hashlib.sha256(
+                album.encode()).hexdigest()[:6]
+        used_slugs[slug] = album
+        pages = [entries[i:i + page_size]
+                 for i in range(0, len(entries), page_size)] or [[]]
+        for n, page in enumerate(pages, 1):
+            fname = "%s-%03d.html" % (slug, n)
+            cards = []
+            for prov, item in page:
+                badge = "cluster %s · %s" % (
+                    item["cluster"].replace("cluster-", "")[:8],
+                    "★ canonical" if item["is_canonical"] else "variant")
+                cards.append(
+                    "<figure><img loading=\"lazy\" src=\"../%s\" alt=\"%s\">"
+                    "<figcaption>%s<br>%s<br>"
+                    "<span class=\"badge\">%s</span></figcaption></figure>"
+                    % (html.escape(item["thumbnail"]),
+                       html.escape(prov["filename"]),
+                       html.escape(prov["filename"]),
+                       html.escape(item["hash"][:12]),
+                       html.escape(badge)))
+            nav = ""
+            if n > 1:
+                nav += '<a href="%s-%03d.html">← prev</a> ' % (slug, n - 1)
+            if n < len(pages):
+                nav += '<a href="%s-%03d.html">next →</a>' % (slug, n + 1)
+            doc = (
+                "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width,"
+                "initial-scale=1\"><title>%s — contact sheet %d/%d</title>"
+                "<style>%s</style></head><body><h1>%s · page %d of %d · "
+                "%d items</h1><p><a href=\"index.html\">all albums</a> %s</p>"
+                "<div class=\"grid\">%s</div></body></html>"
+                % (html.escape(album), n, len(pages), CONTACT_CSS,
+                   html.escape(album), n, len(pages), len(entries), nav,
+                   "".join(cards)))
+            (contact / fname).write_text(doc)
+            if n == 1:
+                index_links.append((album, fname, len(entries), len(pages)))
+    links = "".join(
+        '<li><a href="%s">%s</a> — %d items, %d page(s)</li>'
+        % (html.escape(f), html.escape(a), c, p)
+        for a, f, c, p in index_links)
+    (contact / "index.html").write_text(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<title>collection contact sheets</title><style>%s</style></head>"
+        "<body><h1>collection contact sheets</h1><ul>%s</ul></body></html>"
+        % (CONTACT_CSS, links))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog="ingest",
+        description="bulk-ingest meme album zips/dirs into a deduped, "
+                    "clustered, classification-ready collection.")
+    ap.add_argument("inputs", nargs="+",
+                    help="album .zip files and/or directories")
+    ap.add_argument("--out", default="~/workspace/reaction-prosthesis-collection",
+                    help="output dir (default outside the deployed tree)")
+    ap.add_argument("--max-dim", type=int, default=1200)
+    ap.add_argument("--thumb-dim", type=int, default=320)
+    ap.add_argument("--gif-keep-max-bytes", type=int, default=2_000_000)
+    ap.add_argument("--cluster-distance", type=int, default=6,
+                    help="max dhash hamming distance for near-duplicates")
+    ap.add_argument("--page-size", type=int, default=100)
+    ap.add_argument("--flush-every", type=int, default=50)
+    args = ap.parse_args(argv)
+
+    out = Path(args.out).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    tmp_dir = out / ".tmp"
+    tmp_dir.mkdir(exist_ok=True)
+    manifest = Manifest(out)
+    counts = {"seen": 0, "images": 0, "new_items": 0, "duplicates": 0,
+              "resumed": 0, "videos": 0, "sidecars": 0,
+              "unsupported": 0, "failures": 0, "hidden": 0}
+    failure_keys = {(f.get("album"), f.get("path"), f.get("source"))
+                    for f in manifest.failures}
+
+    for album, source, rel, open_fn in iter_entries(args.inputs):
+        counts["seen"] += 1
+        base = Path(rel).name
+        if rel.startswith("__MACOSX/") or base in (".DS_Store",) \
+                or base.startswith("._"):
+            counts["hidden"] += 1
+            continue
+        cat = category_of(rel)
+        if cat != "image":
+            counts[{"video": "videos", "sidecar": "sidecars"}.get(
+                cat, "unsupported")] += 1
+            continue
+        counts["images"] += 1
+        tmp_path = None
+        try:
+            digest, size, tmp_path = spool_and_hash(open_fn, tmp_dir)
+            prov = {"album": album, "filename": base, "path": rel,
+                    "source": source}
+            existing = manifest.items.get(digest)
+            if existing and (out / existing["derivative"]).exists():
+                if prov in existing["provenance"]:
+                    counts["resumed"] += 1
+                else:
+                    existing["provenance"].append(prov)
+                    counts["duplicates"] += 1
+            else:
+                item = process_image(tmp_path, digest, size,
+                                     Path(rel).suffix.lower(), out, args)
+                if existing:  # derivative vanished: keep old provenance
+                    item["provenance"] = existing["provenance"]
+                item["provenance"].append(prov)
+                manifest.items[digest] = item
+                counts["new_items"] += 1
+            item = manifest.items[digest]
+            item["albums"] = sorted({p["album"]
+                                     for p in item["provenance"]})
+        except Exception as e:  # per-file isolation: report, keep going
+            counts["failures"] += 1
+            key = (album, rel, source)
+            if key not in failure_keys:
+                failure_keys.add(key)
+                manifest.failures.append({
+                    "album": album, "path": rel, "source": source,
+                    "error": "%s: %s" % (type(e).__name__, e),
+                })
+        finally:
+            if tmp_path and tmp_path.exists():
+                tmp_path.unlink()
+        if counts["seen"] % 100 == 0:
+            print("ingest: %d seen · %s" % (
+                counts["seen"],
+                " ".join("%s=%d" % kv for kv in counts.items())),
+                file=sys.stderr)
+        if counts["seen"] % max(1, args.flush_every) == 0:
+            manifest.flush(counts)
+
+    clusters = cluster_items(manifest.items, args.cluster_distance)
+    manifest.flush(counts, status="complete", clusters=clusters)
+    stubs = catalog_stubs(manifest.items)
+    (out / "catalog-stubs.json").write_text(json.dumps(stubs, indent=1))
+    write_contact_sheets(out, manifest.items, args.page_size)
+    try:
+        tmp_dir.rmdir()
+    except OSError:
+        pass
+    print("ingest done: %s" % " ".join(
+        "%s=%d" % kv for kv in counts.items()), file=sys.stderr)
+    print("collection: %d items, %d clusters -> %s" % (
+        len(manifest.items), len(clusters), out), file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
