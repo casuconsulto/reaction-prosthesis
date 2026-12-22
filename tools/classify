@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""batched classification pass over ingested reaction-image clusters.
+
+classifies cluster canonicals only (variants inherit) via gemini vision
+montages: numbered grid cells built from thumbnails, one schema-forced
+json call per grid instead of per image. results persist per batch as
+they succeed; rerun skips finished batches (partial progress always).
+
+labels align with the seed catalog vocabulary (catalog.json):
+functions agree/mock/deflect/escalate/concede/callout/self-own/
+celebrate/cope, extended for real-archive coverage with disbelief/
+approval/disgust/confusion/threat/affection/dismissal/panic/calm;
+register deadpan/unhinged/wholesome extended with in-group/crude/
+absurd; target self/them/situation/nobody. extensions are noted in
+docs/spec.md.
+
+credential handling stays inside the custom.gemini connector client
+(dynamic_credentials surrogate); this tool imports it by path and never
+sees a key. collection images/outputs stay in the collection dir,
+never committed or published.
+
+usage:
+  tools/classify --collection ~/workspace/reaction-prosthesis-collection \
+      --grid 6 --gap 10            # full run (resumable), then merge
+  tools/classify --collection DIR --grid 5 --limit-items 25 \
+      --out-subdir classification-pilot   # pilot batch
+  tools/classify --collection DIR --merge-only
+"""
+import argparse
+import collections
+import hashlib
+import html
+import importlib.util
+import json
+import random
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+GEMINI_CLIENT = Path.home() / "workspace/custom-connectors/custom.gemini/bin/client.py"
+
+FUNCTIONS = [
+    "agree", "mock", "deflect", "escalate", "concede", "callout",
+    "self-own", "celebrate", "cope",
+    # extensions beyond the 36 seed archetypes, for archive coverage
+    "disbelief", "approval", "disgust", "confusion", "threat",
+    "affection", "dismissal", "panic", "calm",
+]
+REGISTERS = ["wholesome", "deadpan", "unhinged", "in-group", "crude", "absurd"]
+TARGETS = ["self", "them", "situation", "nobody"]
+KINDS = ["template", "filled-instance", "reaction-face", "other"]
+
+SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "cells": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "cell": {"type": "INTEGER"},
+                    "kind": {"type": "STRING", "enum": KINDS},
+                    "name": {"type": "STRING"},
+                    "functions": {
+                        "type": "ARRAY",
+                        "items": {"type": "STRING", "enum": FUNCTIONS},
+                    },
+                    "register": {"type": "STRING", "enum": REGISTERS},
+                    "target": {"type": "STRING", "enum": TARGETS},
+                    "intensity": {"type": "INTEGER"},
+                    "visible_text": {"type": "STRING"},
+                    "keywords": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "confidence": {"type": "NUMBER"},
+                },
+                "required": ["cell", "kind", "name", "functions", "register",
+                             "target", "intensity", "visible_text",
+                             "keywords", "confidence"],
+            },
+        },
+    },
+    "required": ["cells"],
+}
+
+PROMPT = """\
+You are labeling a numbered grid of reaction images / memes for a
+retrieval catalog. Each cell has its number burned into a black bar at
+the top-left of the cell. Return one entry per cell, every cell exactly
+once, using the cell numbers shown.
+
+kind:
+- template: a reusable blank or near-blank format with empty slots or
+  generic placeholder labels, meant to be filled in later.
+- filled-instance: a finished meme with a specific joke, caption, or
+  labels baked in.
+- reaction-face: a face, character, or scene expressing an emotion or
+  reaction, with no slot structure to fill.
+- other: none of the above (screenshot, object, text post, etc.).
+
+name: the archetype or character name if recognizable (e.g. "drake
+reject/accept", "side-eye chloe"), else a short plain description.
+lowercase.
+functions: 1-3 speech acts this image performs when sent in chat,
+from the allowed list only. pick what sending it *does*, not just what
+it depicts.
+register: overall tone, from the allowed list only.
+target: who the gesture is aimed at when sent: self, them, situation,
+or nobody.
+intensity: 1 (mild) to 5 (maximum).
+visible_text: the main text visible in the image, shortened to at most
+80 characters; empty string if none or illegible. do not invent text.
+keywords: 3-6 short trigger words or phrases describing moments or
+things a person might say right before sending this image (retrieval
+triggers, not just image contents).
+confidence: your honest 0-1 confidence in this cell's labels; use low
+values when the cell is small, ambiguous, or unfamiliar.
+
+Judge each cell independently. Do not skip cells."""
+
+
+def load_gemini_client():
+    spec = importlib.util.spec_from_file_location("gemini_client", GEMINI_CLIENT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_canonicals(collection):
+    """[(cluster_id, canonical_hash, item)] sorted by hash (album-mixed)."""
+    manifest = json.loads((collection / "manifest.json").read_text())
+    items = {it["hash"]: it for it in manifest["items"]}
+    out = []
+    for cl in manifest["clusters"]:
+        h = cl["canonical"]
+        out.append((cl["id"], h, items[h]))
+    out.sort(key=lambda t: t[1])
+    return out, manifest
+
+
+def make_batches(canonicals, grid):
+    per = grid * grid
+    return [canonicals[i:i + per] for i in range(0, len(canonicals), per)]
+
+
+def render_montage(batch, collection, grid, cell_px=320, label_px=34):
+    """Numbered grid image; cell numbers are 1-based, row-major."""
+    rows = (len(batch) + grid - 1) // grid
+    W, H = grid * cell_px, rows * (cell_px + label_px)
+    canvas = Image.new("RGB", (W, H), (24, 24, 24))
+    draw = ImageDraw.Draw(canvas)
+    try:
+        font = ImageFont.truetype(
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 26)
+    except OSError:
+        font = ImageFont.load_default(size=26)
+    for idx, (_cid, _h, item) in enumerate(batch):
+        r, c = divmod(idx, grid)
+        x, y = c * cell_px, r * (cell_px + label_px)
+        draw.rectangle([x, y, x + cell_px, y + label_px], fill=(0, 0, 0))
+        draw.text((x + 8, y + 3), str(idx + 1), fill=(255, 255, 0), font=font)
+        thumb_path = collection / item["thumbnail"]
+        try:
+            with Image.open(thumb_path) as im:
+                im = im.convert("RGB")
+                im.thumbnail((cell_px, cell_px))
+                ox = x + (cell_px - im.width) // 2
+                oy = y + label_px + (cell_px - im.height) // 2
+                canvas.paste(im, (ox, oy))
+        except Exception:
+            draw.text((x + 8, y + label_px + 8), "unreadable",
+                      fill=(255, 80, 80), font=font)
+        draw.rectangle([x, y, x + cell_px - 1, y + cell_px + label_px - 1],
+                       outline=(90, 90, 90))
+    return canvas
+
+
+def batch_manifest(batch, batch_no, grid, montage_name, montage_sha):
+    return {
+        "batch": batch_no,
+        "grid": grid,
+        "montage": montage_name,
+        "montage_sha256": montage_sha,
+        "cells": [
+            {"cell": i + 1, "cluster": cid, "hash": h,
+             "thumbnail": item["thumbnail"]}
+            for i, (cid, h, item) in enumerate(batch)
+        ],
+    }
+
+
+def validate_cells(cells, expected):
+    """Return (ok_cells_by_number, problems). Drops malformed entries."""
+    ok, problems = {}, []
+    for entry in cells or []:
+        try:
+            n = int(entry["cell"])
+        except Exception:
+            problems.append(f"entry without cell number: {str(entry)[:80]}")
+            continue
+        if n < 1 or n > expected:
+            problems.append(f"cell {n} out of range 1..{expected}")
+            continue
+        if n in ok:
+            problems.append(f"cell {n} duplicated")
+            continue
+        entry = dict(entry)
+        entry["functions"] = [f for f in entry.get("functions", [])
+                              if f in FUNCTIONS][:3] or ["cope"]
+        if entry.get("kind") not in KINDS:
+            entry["kind"] = "other"
+        if entry.get("register") not in REGISTERS:
+            entry["register"] = "deadpan"
+        if entry.get("target") not in TARGETS:
+            entry["target"] = "situation"
+        entry["intensity"] = max(1, min(5, int(entry.get("intensity") or 2)))
+        entry["confidence"] = max(0.0, min(1.0,
+                                           float(entry.get("confidence") or 0)))
+        entry["name"] = str(entry.get("name") or "unlabeled")[:80]
+        entry["visible_text"] = str(entry.get("visible_text") or "")[:120]
+        entry["keywords"] = [str(k)[:40] for k in
+                             (entry.get("keywords") or [])][:6]
+        ok[n] = entry
+    missing = [n for n in range(1, expected + 1) if n not in ok]
+    if missing:
+        problems.append(f"missing cells: {missing}")
+    return ok, problems
+
+
+def classify_batch(client, model, montage_path, expected, timeout=240):
+    """One gemini call; returns (cells_by_number, problems, usage)."""
+    resp = client.generate(model, str(montage_path), PROMPT,
+                           schema=SCHEMA, timeout=timeout, temperature=0.2)
+    parsed = json.loads(resp["text"])
+    ok, problems = validate_cells(parsed.get("cells"), expected)
+    return ok, problems, resp.get("usage") or {}
+
+
+def run(collection, grid=6, gap=10, limit_items=None, offset=0,
+        out_subdir="classification", model_pin=None, max_batches=None,
+        log=print):
+    canonicals, _manifest = load_canonicals(collection)
+    canonicals = canonicals[offset:]
+    if limit_items:
+        canonicals = canonicals[:limit_items]
+    batches = make_batches(canonicals, grid)
+    if max_batches:
+        batches = batches[:max_batches]
+    out = collection / out_subdir
+    (out / "montages").mkdir(parents=True, exist_ok=True)
+    (out / "results").mkdir(parents=True, exist_ok=True)
+    (out / "batches").mkdir(parents=True, exist_ok=True)
+
+    client = load_gemini_client()
+    if model_pin:
+        models = [model_pin]
+    else:
+        models = client.negotiate_models(min_input_tokens=100000,
+                                         min_output_tokens=8000)
+    model = models[0]
+    log(f"model negotiated: {model} (fallbacks: {models[1:]})")
+    log(f"{len(canonicals)} canonicals, {len(batches)} batches of "
+        f"{grid}x{grid}")
+
+    failures, done, skipped, calls = [], 0, 0, 0
+    for batch_no, batch in enumerate(batches):
+        montage_name = f"montage-{batch_no:04d}.jpg"
+        montage_path = out / "montages" / montage_name
+        img = render_montage(batch, collection, grid)
+        img.save(montage_path, quality=82)
+        sha = hashlib.sha256(montage_path.read_bytes()).hexdigest()
+        bman = batch_manifest(batch, batch_no, grid, montage_name, sha)
+        (out / "batches" / f"batch-{batch_no:04d}.json").write_text(
+            json.dumps(bman, indent=1))
+        result_path = out / "results" / f"batch-{batch_no:04d}.result.json"
+        if result_path.exists():
+            try:
+                prev = json.loads(result_path.read_text())
+                if prev.get("montage_sha256") == sha and \
+                        len(prev.get("cells", [])) == len(batch):
+                    skipped += 1
+                    continue
+            except Exception:
+                pass
+        # call with 429 backoff; fall through ranked models on 404 only
+        attempt, backoff = 0, 60
+        while True:
+            try:
+                if calls:
+                    time.sleep(gap)
+                calls += 1
+                ok, problems, usage = classify_batch(
+                    client, model, montage_path, len(batch))
+                break
+            except client.GeminiError as e:
+                if e.status in (429, 503) and attempt < 4:
+                    log(f"batch {batch_no}: {e.status}, backing off "
+                        f"{backoff}s")
+                    time.sleep(backoff)
+                    backoff *= 2
+                    attempt += 1
+                    continue
+                if e.status == 404 and len(models) > 1:
+                    models = models[1:]
+                    model = models[0]
+                    log(f"batch {batch_no}: 404, falling through to {model}")
+                    continue
+                failures.append({"batch": batch_no, "error": str(e)[:300]})
+                ok = None
+                break
+            except Exception as e:  # parse errors etc: isolate, continue
+                failures.append({"batch": batch_no,
+                                 "error": f"{type(e).__name__}: {e}"[:300]})
+                ok = None
+                break
+        if ok is None:
+            log(f"batch {batch_no}: FAILED (isolated, continuing)")
+            continue
+        cells = []
+        for cell_meta in bman["cells"]:
+            entry = ok.get(cell_meta["cell"])
+            if entry:
+                cells.append({**cell_meta, **entry})
+        result = {
+            "batch": batch_no, "grid": grid, "model": model,
+            "date": datetime.now(timezone.utc).isoformat(),
+            "montage": montage_name, "montage_sha256": sha,
+            "usage": usage, "problems": problems, "cells": cells,
+        }
+        tmp = result_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(result, indent=1))
+        tmp.replace(result_path)
+        done += 1
+        log(f"batch {batch_no}/{len(batches) - 1}: {len(cells)}/"
+            f"{len(batch)} cells"
+            + (f" problems={problems}" if problems else ""))
+    summary = {"model": model, "batches_total": len(batches),
+               "batches_done": done, "batches_skipped": skipped,
+               "calls": calls, "failures": failures}
+    (out / "run-summary.json").write_text(json.dumps(summary, indent=1))
+    log(f"run summary: {json.dumps(summary)}")
+    return summary
+
+
+def load_results(collection, out_subdir="classification"):
+    """hash -> (cell_entry, result_meta) across persisted batch results."""
+    by_hash = {}
+    results_dir = collection / out_subdir / "results"
+    for path in sorted(results_dir.glob("batch-*.result.json")):
+        result = json.loads(path.read_text())
+        for cell in result.get("cells", []):
+            by_hash[cell["hash"]] = (cell, result)
+    return by_hash
+
+
+def merge(collection, out_subdir="classification", log=print):
+    by_hash = load_results(collection, out_subdir)
+    manifest = json.loads((collection / "manifest.json").read_text())
+    items = {it["hash"]: it for it in manifest["items"]}
+    canonical_of = {}
+    for cl in manifest["clusters"]:
+        for member in cl["members"]:
+            canonical_of[member] = cl["canonical"]
+
+    stubs_doc = json.loads((collection / "catalog-stubs.json").read_text())
+    classified = []
+    stats = {
+        "kind": collections.Counter(), "functions": collections.Counter(),
+        "register": collections.Counter(), "target": collections.Counter(),
+        "confidence_buckets": collections.Counter(),
+        "names": collections.Counter(),
+    }
+    n_classified = n_inherited = 0
+    for stub in stubs_doc["archetypes"]:
+        canon = canonical_of.get(stub["hash"], stub["hash"])
+        hit = by_hash.get(canon)
+        if not hit:
+            classified.append({**stub, "image": stub.get("image"),
+                               "thumbnail": stub.get("thumbnail")})
+            continue
+        cell, result = hit
+        inherited = canon != stub["hash"]
+        suggested = {
+            "kind": cell["kind"], "name": cell["name"],
+            "functions": cell["functions"], "register": cell["register"],
+            "target": cell["target"], "intensity": cell["intensity"],
+            "visible_text": cell["visible_text"],
+            "keywords": cell["keywords"],
+        }
+        stub["classification"] = {
+            "status": "classified",
+            "confidence": cell["confidence"],
+            "provenance": {
+                "model": result["model"], "date": result["date"],
+                "batch": result["batch"],
+                "via": "variant-inherit" if inherited else "canonical",
+            },
+            "suggested": suggested,
+            "ratified": False,
+        }
+        n_classified += 1
+        n_inherited += int(inherited)
+        if not inherited:  # stats over canonicals, no double-count
+            stats["kind"][cell["kind"]] += 1
+            for f in cell["functions"]:
+                stats["functions"][f] += 1
+            stats["register"][cell["register"]] += 1
+            stats["target"][cell["target"]] += 1
+            stats["names"][cell["name"]] += 1
+            bucket = min(9, int(cell["confidence"] * 10))
+            stats["confidence_buckets"][f"{bucket/10:.1f}-{(bucket+1)/10:.1f}"] += 1
+        item = items[stub["hash"]]
+        classified.append({
+            **stub,
+            "name": cell["name"],
+            "kind": cell["kind"],
+            "functions": cell["functions"],
+            "register": cell["register"],
+            "target": cell["target"],
+            "intensity": cell["intensity"],
+            "keywords": cell["keywords"],
+            "visible_text": cell["visible_text"],
+            "image": item["derivative"],
+            "thumbnail": item["thumbnail"],
+            "confidence": cell["confidence"],
+        })
+
+    stubs_doc["generated_at"] = datetime.now(timezone.utc).isoformat()
+    (collection / "catalog-stubs.json").write_text(
+        json.dumps(stubs_doc, indent=1))
+    catalog = {
+        "kind": "reaction-prosthesis-classified-catalog",
+        "version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "note": "stubs joined with manifest derivative paths; labels are "
+                "machine-suggested, ratified=false until oz ratifies",
+        "archetypes": classified,
+    }
+    (collection / "classified-catalog.json").write_text(
+        json.dumps(catalog, indent=1))
+
+    low_conf = [a for a in classified
+                if a.get("confidence") is not None and a["confidence"] < 0.5
+                and a.get("is_canonical")]
+    confs = [a["confidence"] for a in classified
+             if a.get("confidence") is not None and a.get("is_canonical")]
+    stats_out = {
+        "classified_stubs": n_classified,
+        "inherited_variants": n_inherited,
+        "unclassified_stubs": len(stubs_doc["archetypes"]) - n_classified,
+        "kind": dict(stats["kind"].most_common()),
+        "functions": dict(stats["functions"].most_common()),
+        "register": dict(stats["register"].most_common()),
+        "target": dict(stats["target"].most_common()),
+        "confidence_buckets": dict(sorted(
+            stats["confidence_buckets"].items())),
+        "confidence_mean": round(sum(confs) / len(confs), 3) if confs else None,
+        "low_confidence_canonicals": len(low_conf),
+        "top_names": stats["names"].most_common(30),
+    }
+    (collection / "classification-stats.json").write_text(
+        json.dumps(stats_out, indent=1))
+    write_ratify(collection, classified)
+    log(json.dumps(stats_out, indent=1))
+    return stats_out
+
+
+def write_ratify(collection, classified, sample_n=60, seed=20261222):
+    canonicals = [a for a in classified if a.get("is_canonical")
+                  and a.get("confidence") is not None]
+    rng = random.Random(seed)
+    sample = rng.sample(canonicals, min(sample_n, len(canonicals)))
+    low = [a for a in canonicals if a["confidence"] < 0.5]
+    sample_ids = {a["id"] for a in sample}
+    low = [a for a in low if a["id"] not in sample_ids]
+
+    def card(a):
+        labels = " · ".join([
+            a["kind"], "/".join(a["functions"]), a["register"], a["target"],
+            f"intensity {a['intensity']}", f"conf {a['confidence']:.2f}",
+        ])
+        kw = ", ".join(a.get("keywords") or [])
+        vt = a.get("visible_text") or ""
+        return (
+            '<figure style="margin:0">'
+            f'<img src="{html.escape(a["thumbnail"])}" loading="lazy" '
+            'style="width:100%;aspect-ratio:1;object-fit:contain;'
+            'background:#222">'
+            f'<figcaption><b>{html.escape(a["name"])}</b><br>'
+            f'{html.escape(labels)}<br><small>{html.escape(kw)}'
+            + (f'<br>text: {html.escape(vt)}' if vt else "")
+            + "</small></figcaption></figure>"
+        )
+
+    def section(title, items):
+        cards = "\n".join(card(a) for a in items)
+        return (f"<h2>{html.escape(title)} ({len(items)})</h2>"
+                '<div style="display:grid;gap:16px;'
+                'grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">'
+                f"{cards}</div>")
+
+    page = (
+        "<!doctype html><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        "<title>classification ratification sample</title>"
+        "<body style='font-family:system-ui;margin:16px;max-width:1200px'>"
+        "<h1>classification ratification sample</h1>"
+        "<p>machine-suggested labels, nothing ratified yet. eyeball the "
+        "random sample for overall quality; low-confidence items are "
+        "where corrections matter most. correction capture is the next "
+        "slice — note misses in chat for now.</p>"
+        + section("random sample", sample)
+        + section("low confidence (<0.5)", low)
+        + "</body>"
+    )
+    (collection / "ratify.html").write_text(page)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--collection", required=True)
+    ap.add_argument("--grid", type=int, default=6)
+    ap.add_argument("--gap", type=float, default=10,
+                    help="seconds between api calls (quota pacing)")
+    ap.add_argument("--limit-items", type=int)
+    ap.add_argument("--offset", type=int, default=0)
+    ap.add_argument("--max-batches", type=int)
+    ap.add_argument("--out-subdir", default="classification")
+    ap.add_argument("--model", help="explicit model pin (default negotiated)")
+    ap.add_argument("--merge-only", action="store_true")
+    ap.add_argument("--no-merge", action="store_true")
+    args = ap.parse_args()
+    collection = Path(args.collection).expanduser()
+    if not args.merge_only:
+        run(collection, grid=args.grid, gap=args.gap,
+            limit_items=args.limit_items, offset=args.offset,
+            out_subdir=args.out_subdir, model_pin=args.model,
+            max_batches=args.max_batches)
+    if not args.no_merge and args.out_subdir == "classification":
+        merge(collection, out_subdir=args.out_subdir)
+
+
+if __name__ == "__main__":
+    main()
