@@ -113,14 +113,55 @@ bulk route end to end: albums → share links / zips → `tools/ingest`
 → manifest + contact sheets → classification queue → ratify samples
 → catalog → scoring pool.
 
+albums landed dec 21 2026 via share links: "Memes, Lulz, Etc" 658,
+"ReAkt" 526, "We React" 2,998, "Untitled" 321 — 4,503 items,
+3,682 unique after dedupe, 3,602 clusters.
+
+## slice 3: classification pass (dec 22 2026, oz approved)
+
+`tools/classify --collection ~/workspace/reaction-prosthesis-collection
+--grid 6 --gap 10` — gemini vision over numbered thumbnail montages,
+one schema-forced json call per 6x6 grid of cluster canonicals
+(variants inherit), never per image. pilot first (5x5 vs 6x6, plus a
+blind recheck of the 6x6 batch): 6x6 legible, kind agreement 34/36
+on recheck, function-set overlap 29/36 — functions are the
+subjective axis, hence 1–3 labels each. model negotiated from the
+provider list via the custom.gemini connector client (image support
+added there; credential stays in the connector), recorded as
+provenance on every label. pacing: one worker, 10s gap, 429/503
+backoff. per-batch results persist as they succeed; rerun skips
+finished batches by montage hash.
+
+labels per canonical: kind (template / filled-instance /
+reaction-face / other), name, functions, register, target,
+intensity 1–5, visible_text, retrieval keywords, confidence.
+vocabulary aligns with the seed catalog and extends it where the
+archive demanded: functions add disbelief/approval/disgust/
+confusion/threat/affection/dismissal/panic/calm to the seed nine;
+register adds in-group/crude/absurd to deadpan/unhinged/wholesome;
+target unchanged (self/them/situation/nobody).
+
+merge writes suggested labels + confidence + provenance
+{model, date, batch, via} into `catalog-stubs.json`
+(status classified, ratified false — oz ratifies, never
+auto-ratified), emits `classified-catalog.json` (stubs joined with
+manifest derivative paths, top-level fields filled, ready to wire
+into the app) and `classification-stats.json`, plus `ratify.html`
+in the collection dir: random 60 + all low-confidence (<0.5)
+canonicals with thumbnails and suggested labels for oz's eyeball.
+correction capture is the next slice; v1 ratification is eyeball +
+note misses. collection outputs stay unpublished.
+
 ## owed / open
 
 - oz eyeball on phone (390px layout, clipboard paste into a real
   chat, hardened import with a small batch first).
-- album share links from oz, then run ingest for real.
+- oz ratification sample (`ratify.html` in the collection dir);
+  correction capture slice after his first pass.
 - derivatives hosting call (oz): where classified collection images
   are served from, given the dev site is public.
+- wiring `classified-catalog.json` into the app scoring pool
+  (depends on the hosting call).
 - preview promotion is oz's call.
-- later: batched classifier over the stub queue, hardchats `/meme`
-  surface, hotkey/clipboard daemon shape, learned per-speaker taste
-  from chat-log corrections.
+- later: hardchats `/meme` surface, hotkey/clipboard daemon shape,
+  learned per-speaker taste from chat-log corrections.

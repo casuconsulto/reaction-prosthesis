@@ -11,10 +11,10 @@ it is client-side only: no server, no accounts, nothing uploaded.
 the seed catalog is 36 original abstract panel compositions evoking
 each archetype's grammar (no scraped meme art); your own image
 collection can join the same scoring pool through the import tab or
-the bulk ingest tool below. scoring is a transparent heuristic —
-every candidate shows why it ranked where it did, and your
-corrections feed back into the weights. design spec:
-[docs/spec.md](docs/spec.md).
+the bulk ingest + classification tools below. scoring is a
+transparent heuristic — every candidate shows why it ranked where
+it did, and your corrections feed back into the weights. design
+spec: [docs/spec.md](docs/spec.md).
 
 ## modes
 
@@ -31,6 +31,23 @@ corrections feed back into the weights. design spec:
   catalog export/import (json, with corrections) merges by id.
   this tab is for batches, not archives — thousands of images in a
   phone browser is the wrong shape; use the ingest tool.
+
+## classification (the tagging pass)
+
+```
+tools/classify --collection ~/workspace/reaction-prosthesis-collection \
+    --grid 6 --gap 10
+```
+
+labels every cluster canonical (variants inherit) with kind
+(template / filled-instance / reaction-face / other), name,
+functions, register, target, intensity, visible text, retrieval
+keywords, and confidence — via gemini vision over numbered 6x6
+thumbnail montages, one schema-forced call per grid, resumable
+per batch. merge writes suggested labels into `catalog-stubs.json`
+(ratified stays false until oz ratifies), plus
+`classified-catalog.json`, `classification-stats.json`, and a
+`ratify.html` sample page, all in the collection dir, unpublished.
 
 ## run
 
@@ -73,9 +90,11 @@ npm test
 
 node suite (parser, beat grouping, scorer ordering, repetition
 penalty + callback allowance, silence threshold, correction
-weights, import helpers) plus python ingest fixtures (dedupe across
-albums, near-duplicate clustering, corrupt/video/sidecar handling,
-resume-by-hash; needs Pillow).
+weights, import helpers) plus python fixtures for ingest (dedupe
+across albums, near-duplicate clustering, corrupt/video/sidecar
+handling, resume-by-hash; needs Pillow) and classify (montage
+mapping, merge/inheritance, resume). read the counts, not the
+conclusion.
 
 ## structure
 
@@ -84,6 +103,7 @@ resume-by-hash; needs Pillow).
 - `catalog.json` — the 36 seed archetypes: functions, register,
   keywords, panel grammar.
 - `tools/ingest` — bulk collection ingest (above).
+- `tools/classify` — batched montage classification (above).
 - `server/dev-server.py` — tiny static dev server.
 - `scripts/` — static-fallback builder, catalog/asset generators.
 - `static/` — the single-file standalone build.
