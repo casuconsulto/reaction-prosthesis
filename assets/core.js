@@ -1,0 +1,315 @@
+/* reaction-prosthesis core: pure logic, no dom.
+   parser, beat grouping, transparent scorer, chat-log assignment.
+   loaded as a classic script in the browser (window.RP_CORE) and
+   required directly by node tests. */
+(function (root) {
+  "use strict";
+
+  var FUNCTIONS = ["agree", "mock", "deflect", "escalate", "concede",
+    "callout", "self-own", "celebrate", "cope"];
+  var REGISTERS = ["wholesome", "deadpan", "unhinged", "spicy", "in-group"];
+  var TARGETS = ["self", "them", "situation", "nobody"];
+
+  var EMOTION_WORDS = ["love", "hate", "angry", "furious", "amazing",
+    "terrible", "awful", "perfect", "disaster", "panic", "finally",
+    "never", "always", "worst", "best", "insane", "ridiculous",
+    "shocked", "surprised", "sorry", "please", "help", "wow", "yes",
+    "no", "wait", "what", "why", "how", "broken", "fixed", "won",
+    "lost", "dead", "alive", "fire", "chaos", "calm", "tired"];
+  var LOGISTICS_WORDS = ["ok", "okay", "sure", "yeah", "yep", "lol",
+    "haha", "brb", "gtg", "thanks", "thx", "np", "k", "cool",
+    "sounds good", "see you", "tomorrow", "later", "morning"];
+
+  function tokenize(text) {
+    return String(text || "").toLowerCase()
+      .replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+  }
+
+  /* ---------- chat log parsing ---------- */
+
+  // "name: text" lines; plain lines = unknown speaker. timestamps like
+  // "[12:03] name: text" and "12:03 name: text" are tolerated.
+  function parseLog(text) {
+    var lines = String(text || "").split(/\r?\n/);
+    var turns = [];
+    lines.forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      line = line.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, "")
+                 .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+/, "");
+      var m = line.match(/^([^:]{1,40}):\s+(.+)$/);
+      // a speaker name is short and has no sentence punctuation
+      if (m && !/[.!?;,]/.test(m[1]) && m[1].split(/\s+/).length <= 4) {
+        turns.push({ speaker: m[1].trim(), text: m[2].trim() });
+      } else {
+        turns.push({ speaker: "unknown", text: line });
+      }
+    });
+    return turns;
+  }
+
+  // consecutive same-speaker turns merge into one beat.
+  function groupBeats(turns) {
+    var beats = [];
+    turns.forEach(function (t) {
+      var last = beats[beats.length - 1];
+      if (last && last.speaker === t.speaker) {
+        last.texts.push(t.text);
+        last.text = last.texts.join(" ");
+      } else {
+        beats.push({ speaker: t.speaker, texts: [t.text], text: t.text });
+      }
+    });
+    beats.forEach(function (b, i) { b.index = i; });
+    return beats;
+  }
+
+  /* ---------- salience: is this beat worth an image? ---------- */
+
+  function salience(beat, catalog) {
+    var text = beat.text;
+    var tokens = tokenize(text);
+    var score = 0, reasons = [];
+    if (tokens.length >= 4) { score += 1; reasons.push("substantive length"); }
+    if (tokens.length >= 10) { score += 1; }
+    if (/[!?]/.test(text)) { score += 1; reasons.push("punctuation energy"); }
+    if (/[!?]{2,}/.test(text)) { score += 1; }
+    var caps = text.replace(/[^A-Za-z]/g, "");
+    if (caps.length >= 6 && caps === caps.toUpperCase()) {
+      score += 2; reasons.push("all caps");
+    }
+    var emo = tokens.filter(function (t) {
+      return EMOTION_WORDS.indexOf(t) >= 0;
+    });
+    if (emo.length) {
+      score += Math.min(2, emo.length);
+      reasons.push("charged words: " + emo.slice(0, 3).join(", "));
+    }
+    var lower = text.toLowerCase();
+    var logistics = LOGISTICS_WORDS.some(function (w) {
+      return lower === w || lower === w + "." || lower === w + "!";
+    });
+    if (logistics || tokens.length <= 2) {
+      score -= 3; reasons.push("short/logistics");
+    }
+    if (catalog) {
+      var best = rankCandidates(catalog, { context: text }, {})[0];
+      if (best && best.score >= 4) {
+        score += 1; reasons.push("strong archetype match: " + best.archetype.name);
+      }
+    }
+    return { score: score, reasons: reasons, silent: score < 2 };
+  }
+
+  /* ---------- transparent scorer ---------- */
+
+  // opts: {context, intent (function), register, target, intensity}
+  // corrections: {archetypeId: {up, down, notThis}}
+  function scoreArchetype(a, opts, corrections) {
+    opts = opts || {};
+    var score = 0, why = [];
+    var context = " " + String(opts.context || "").toLowerCase() + " ";
+    var hits = [];
+    (a.keywords || []).forEach(function (kw) {
+      if (context.indexOf(kw.toLowerCase()) >= 0) hits.push(kw);
+    });
+    if (hits.length) {
+      score += hits.length * 2;
+      why.push("keywords: " + hits.join(", "));
+    }
+    if (opts.intent && a.functions.indexOf(opts.intent) >= 0) {
+      score += 4; why.push("function: " + opts.intent);
+    }
+    if (opts.register && a.register === opts.register) {
+      score += 2; why.push("register: " + opts.register);
+    }
+    if (opts.target && a.target === opts.target) {
+      score += 1.5; why.push("target: " + opts.target);
+    }
+    if (opts.intensity) {
+      var d = Math.abs(a.intensity - opts.intensity);
+      if (d === 0) { score += 1; why.push("intensity match"); }
+      else if (d >= 3) { score -= 1.5; why.push("intensity far off"); }
+    }
+    var c = (corrections || {})[a.id];
+    if (c) {
+      var w = Math.min(6, (c.up || 0) * 2) - Math.min(9, (c.down || 0) * 3)
+              - Math.min(15, (c.notThis || 0) * 5);
+      if (w !== 0) {
+        score += w;
+        why.push("your corrections: " + (w > 0 ? "+" : "") + w);
+      }
+    }
+    return { archetype: a, score: score, why: why };
+  }
+
+  function rankCandidates(catalog, opts, corrections) {
+    return catalog.map(function (a) {
+      return scoreArchetype(a, opts, corrections);
+    }).sort(function (x, y) {
+      return y.score - x.score ||
+        x.archetype.id.localeCompare(y.archetype.id);
+    });
+  }
+
+  /* ---------- slot text ---------- */
+
+  function extractPhrase(text, maxLen) {
+    maxLen = maxLen || 64;
+    var t = String(text || "").trim().replace(/\s+/g, " ");
+    // prefer the first clause with some meat on it
+    var clauses = t.split(/(?<=[.!?])\s+|;\s+| — | - /).filter(Boolean);
+    var pick = clauses.find(function (c) { return c.length >= 8; }) || t;
+    pick = pick.replace(/[.!?]+$/, "");
+    if (pick.length > maxLen) {
+      pick = pick.slice(0, maxLen).replace(/\s+\S*$/, "") + "…";
+    }
+    return pick.toLowerCase();
+  }
+
+  // fill an archetype's slots from context text: {text} placeholders
+  // get the extracted phrase; if no slot asks for it, the first slot
+  // does. everything stays editable in the ui.
+  function fillSlots(a, contextText) {
+    var phrase = extractPhrase(contextText);
+    var used = false;
+    var out = {};
+    a.slots.forEach(function (s) {
+      if (s.default && s.default.indexOf("{text}") >= 0) {
+        out[s.role] = s.default.replace("{text}", phrase);
+        used = true;
+      } else {
+        out[s.role] = s.default || "";
+      }
+    });
+    if (!used && a.slots.length && phrase) {
+      out[a.slots[0].role] = phrase;
+    }
+    return out;
+  }
+
+  /* ---------- chat-log assignment ---------- */
+
+  // sequential assignment with speaker consistency, repetition
+  // penalty, and a deliberate-callback allowance: if a beat repeats
+  // a distinctive phrase from an earlier beat, reusing that beat's
+  // archetype is a callback, not a repeat, and is labeled as such.
+  function distinctivePhrases(text) {
+    var tokens = tokenize(text).filter(function (t) { return t.length >= 5; });
+    var phrases = [];
+    for (var i = 0; i + 1 < tokens.length; i++) {
+      phrases.push(tokens[i] + " " + tokens[i + 1]);
+    }
+    return phrases;
+  }
+
+  function assignBeats(beats, catalog, corrections, opts) {
+    opts = opts || {};
+    var usedCount = {};       // archetypeId -> times assigned
+    var lastUsedAt = {};      // archetypeId -> beat index
+    var speakerArchetypes = {}; // speaker -> {archetypeId: count}
+    var phraseToArchetype = {}; // distinctive phrase -> archetypeId
+
+    return beats.map(function (beat) {
+      var sal = salience(beat, catalog);
+      if (sal.silent && !opts.forceAll) {
+        return { beat: beat, silent: true, salience: sal,
+                 candidates: [], chosen: null };
+      }
+      var phrases = distinctivePhrases(beat.text);
+      var callbackId = null;
+      phrases.forEach(function (p) {
+        if (phraseToArchetype[p]) callbackId = phraseToArchetype[p];
+      });
+
+      var ranked = rankCandidates(catalog,
+        { context: beat.text, register: opts.register }, corrections)
+        .map(function (r) {
+          var score = r.score, why = r.why.slice();
+          var id = r.archetype.id;
+          var mine = (speakerArchetypes[beat.speaker] || {})[id] || 0;
+          if (mine > 0) {
+            score += 1.5;
+            why.push("speaker consistency: " + beat.speaker +
+                     " has used this before");
+          }
+          var used = usedCount[id] || 0;
+          if (used > 0) {
+            if (callbackId === id) {
+              score += 3;
+              why.push("deliberate callback: phrase repeats an earlier beat");
+            } else {
+              var gap = beat.index - (lastUsedAt[id] || 0);
+              var penalty = used * 4 + (gap <= 2 ? 3 : 0);
+              score -= penalty;
+              why.push("repetition penalty: −" + penalty +
+                       " (used " + used + "× already)");
+            }
+          }
+          return { archetype: r.archetype, score: score, why: why,
+                   callback: callbackId === id && used > 0 };
+        })
+        .sort(function (x, y) {
+          return y.score - x.score ||
+            x.archetype.id.localeCompare(y.archetype.id);
+        });
+
+      var chosen = ranked[0];
+      if (chosen) {
+        var id = chosen.archetype.id;
+        usedCount[id] = (usedCount[id] || 0) + 1;
+        lastUsedAt[id] = beat.index;
+        speakerArchetypes[beat.speaker] =
+          speakerArchetypes[beat.speaker] || {};
+        speakerArchetypes[beat.speaker][id] =
+          (speakerArchetypes[beat.speaker][id] || 0) + 1;
+        phrases.forEach(function (p) { phraseToArchetype[p] = id; });
+      }
+      return { beat: beat, silent: false, salience: sal,
+               candidates: ranked.slice(0, 5), chosen: chosen,
+               slotText: chosen ? fillSlots(chosen.archetype, beat.text) : {} };
+    });
+  }
+
+  /* ---------- text fitting (pure; renderer consumes) ---------- */
+
+  function wrapText(text, maxChars) {
+    var words = String(text || "").split(/\s+/).filter(Boolean);
+    var lines = [], line = "";
+    words.forEach(function (w) {
+      if (!line) { line = w; }
+      else if ((line + " " + w).length <= maxChars) { line += " " + w; }
+      else { lines.push(line); line = w; }
+    });
+    if (line) lines.push(line);
+    return lines.length ? lines : [""];
+  }
+
+  // pick a font size so wrapped text fits the slot box, roughly:
+  // avg glyph width ~0.52em for the system stack at these weights.
+  function fitText(text, box, baseSize) {
+    var size = baseSize || 44;
+    for (var s = size; s >= 16; s -= 2) {
+      var maxChars = Math.max(4, Math.floor(box.w / (s * 0.52)));
+      var lines = wrapText(text, maxChars);
+      if (lines.length * s * 1.15 <= box.h) {
+        return { size: s, lines: lines };
+      }
+    }
+    var maxChars2 = Math.max(4, Math.floor(box.w / (16 * 0.52)));
+    return { size: 16, lines: wrapText(text, maxChars2) };
+  }
+
+  var api = {
+    FUNCTIONS: FUNCTIONS, REGISTERS: REGISTERS, TARGETS: TARGETS,
+    tokenize: tokenize, parseLog: parseLog, groupBeats: groupBeats,
+    salience: salience, scoreArchetype: scoreArchetype,
+    rankCandidates: rankCandidates, extractPhrase: extractPhrase,
+    fillSlots: fillSlots, assignBeats: assignBeats,
+    wrapText: wrapText, fitText: fitText
+  };
+  root.RP_CORE = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
