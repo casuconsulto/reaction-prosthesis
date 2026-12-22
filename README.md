@@ -1,64 +1,100 @@
 # reaction-prosthesis
 
-a reactive reaction image prosthesis: autocomplete for affect.
+a reactive reaction-image prosthesis: autocomplete for affect.
 paste a moment, get three rendered meme-archetype candidates with
 their reasons showing, edit the slot text, copy the png, paste it
 where the moment is. or paste a whole chat log and get a storyboard
 of reaction images matched to its beats — silence included where
 silence is the right reaction.
 
-v1 is client-side only. the seed catalog is original abstract panel
-compositions evoking each archetype's grammar; oz's real collection
-(3–4 Google Photos albums, one ~3,000 items) joins the same scoring
-pool through the bulk ingest path below. spec:
+it is client-side only: no server, no accounts, nothing uploaded.
+the seed catalog is 36 original abstract panel compositions evoking
+each archetype's grammar (no scraped meme art); your own image
+collection can join the same scoring pool through the import tab or
+the bulk ingest tool below. scoring is a transparent heuristic —
+every candidate shows why it ranked where it did, and your
+corrections feed back into the weights. design spec:
 [docs/spec.md](docs/spec.md).
 
-## bulk ingest (the archive path)
+## modes
 
-```
-tools/ingest album1.zip album2.zip album3/ \
-    --out ~/workspace/reaction-prosthesis-collection
-```
-
-dedupes exact copies by sha256 across albums (provenance kept),
-clusters near-duplicates/variants by perceptual dhash, writes
-1200px derivatives + thumbnails, paginated contact sheets
-(100/page + index), `manifest.json`, and `catalog-stubs.json` in
-classification-queue shape for a later batched tagging pass.
-streaming and resumable by hash; per-file failures isolated and
-reported. collection output stays outside the deployed tree and is
-never committed or published without oz's call.
-
-the web import tab is for batches, not archives: sequential,
-downscaling, duplicate-skipping, failure-isolating — but thousands
-of images in phone-browser indexeddb is still the wrong shape.
+- **live moment** — describe or paste the moment; three candidates,
+  reasons showing; edit the text slots, swap candidates, copy or
+  download the rendered png.
+- **chat log** — paste a conversation; it is split into beats and
+  each beat gets a reaction (or deliberate silence below a
+  threshold). swap any beat through its candidates; export the
+  storyboard as an image or html.
+- **import collection** — drop your own reaction images in; they
+  stay on the device in indexeddb (downscaled, duplicates skipped),
+  join the scoring pool, and replace the abstract seed panels.
+  catalog export/import (json, with corrections) merges by id.
+  this tab is for batches, not archives — thousands of images in a
+  phone browser is the wrong shape; use the ingest tool.
 
 ## run
 
-any static server over this directory, e.g.
-`python3 server/dev-server.py --root . --port 8107`, then open
-`http://127.0.0.1:8107/`. or open
-`static/reaction-prosthesis-standalone.html` directly — same
-renderer and data, one file, no server.
+any static server over this directory:
+
+```sh
+python3 server/dev-server.py --root . --port 8107
+# then open http://127.0.0.1:8107/
+```
+
+or open `static/reaction-prosthesis-standalone.html` directly —
+same renderer and data, one file, no server. rebuild that fallback
+after changes with `node scripts/build-static.mjs` (inlines
+catalog, css, and js; stamped with build date and git commit).
+
+## bulk ingest (the archive path)
+
+for album-scale collections (e.g. photo-service album exports,
+thousands of items), `tools/ingest` prepares them offline:
+
+```sh
+tools/ingest album1.zip album2.zip album3/ --out ./my-collection
+```
+
+prerequisite: Python 3 with Pillow. it dedupes exact copies by
+sha256 across albums (provenance kept), clusters
+near-duplicates/variants by perceptual dhash, and writes 1200px
+derivatives + thumbnails, paginated contact sheets (100/page +
+index), `manifest.json`, and `catalog-stubs.json` in
+classification-queue shape for a later tagging pass. streaming and
+resumable by hash; per-file failures are isolated and reported.
+collection output is yours: keep it outside the deployed tree, and
+nothing in this repo publishes it.
 
 ## test
 
-`npm test` — node suite (parser, beat grouping, scorer ordering,
-repetition penalty + callback allowance, silence threshold,
-correction weights, import helpers) plus python ingest fixtures
-(dedupe across albums, near-duplicate clustering, corrupt/video/
-sidecar handling, resume-by-hash). read the counts, not the
-conclusion.
+```sh
+npm test
+```
 
-## rebuild the static fallback
+node suite (parser, beat grouping, scorer ordering, repetition
+penalty + callback allowance, silence threshold, correction
+weights, import helpers) plus python ingest fixtures (dedupe across
+albums, near-duplicate clustering, corrupt/video/sidecar handling,
+resume-by-hash; needs Pillow).
 
-`node scripts/build-static.mjs` — inlines catalog, css, and js into
-`static/reaction-prosthesis-standalone.html`, stamped with build
-date and git commit.
+## structure
 
-## deploy
+- `index.html`, `assets/` — the app: `core.js` (scoring/parsing
+  logic), `render.js` (panel rendering), `app.js` (ui wiring).
+- `catalog.json` — the 36 seed archetypes: functions, register,
+  keywords, panel grammar.
+- `tools/ingest` — bulk collection ingest (above).
+- `server/dev-server.py` — tiny static dev server.
+- `scripts/` — static-fallback builder, catalog/asset generators.
+- `static/` — the single-file standalone build.
+- `tests/`, `docs/spec.md` — tests and the design spec.
+- `casu.json` — declaration for casu, the maintainer's
+  infra/registry tool; not needed to run it.
 
-dev channel only, through casu: `casu deploy reaction-prosthesis dev`
-(manifest in deploy-budget registry; driver mints the token, success
-= token observed live at the dev host + health ok). preview
-promotion needs oz's explicit approval words. never prod from here.
+## notes
+
+- v1, experimental: the seed panels are abstract stand-ins by
+  design — the tool is about choosing the right reaction shape,
+  and your imported collection supplies the actual images.
+- deploys go through casu on its dev channel only; promotion is the
+  maintainer's explicit call.
