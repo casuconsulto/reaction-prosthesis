@@ -22,7 +22,7 @@ renderer and data, one file, no server.
 
 ## test
 
-`node --test tests/` — parser, beat grouping, scorer ordering,
+`node --test tests/*.test.js` — parser, beat grouping, scorer ordering,
 repetition penalty + callback allowance, silence threshold,
 correction weights. read the counts, not the conclusion.
 

@@ -18,7 +18,7 @@ judgment of when.
 
 ## v1 scope (client-side only, no backend)
 
-- seed catalog of ~32 archetypes as original abstract svg panel
+- seed catalog of 36 archetypes as original abstract svg panel
   compositions evoking each template's grammar. no scraped or
   embedded copyrighted meme photos/artwork; oz's real collection
   replaces these via import. catalog is data (`catalog.json`),
@@ -48,7 +48,7 @@ judgment of when.
 - scoring: transparent heuristic — keyword/function/register/target/
   intensity match plus learned corrections. every candidate shows
   its reasons. no black box.
-- ~50 well-tagged workhorses beat an exhaustive catalog; v1 seeds 32
+- ~50 well-tagged workhorses beat an exhaustive catalog; v1 seeds 36
   and the long tail accretes one "needed it, didn't have it" at a
   time.
 

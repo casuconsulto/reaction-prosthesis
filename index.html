@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reaction-prosthesis</title>
+<meta name="description" content="a reactive reaction image prosthesis: paste a moment or a chat log, get rendered meme-archetype candidates with their reasons showing.">
+<link rel="canonical" href="https://reaction-prosthesis.dev.casuconsulto.click/">
+<meta property="og:title" content="reaction-prosthesis">
+<meta property="og:description" content="autocomplete for affect: paste a moment or a chat log, get reaction-image candidates with their reasons showing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://reaction-prosthesis.dev.casuconsulto.click/">
+<meta property="og:image" content="https://reaction-prosthesis.dev.casuconsulto.click/assets/og.png">
+<meta property="og:image:alt" content="abstract two-panel reject/accept meme grammar diagram, reject panel hatched with an x, accept panel dotted with a check">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="reaction-prosthesis">
+<meta name="twitter:description" content="autocomplete for affect: reaction-image candidates with their reasons showing.">
+<meta name="twitter:image" content="https://reaction-prosthesis.dev.casuconsulto.click/assets/og.png">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/assets/manifest.webmanifest">
+<meta name="theme-color" content="#101418">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>reaction-prosthesis</h1>
+  <p class="tag">autocomplete for affect. paste a moment, pick a gesture, paste the png. it never sends anything itself.</p>
+  <span class="pill" id="env-pill">dev · under development</span>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="mode">
+  <button role="tab" id="tab-live" aria-selected="true" data-mode="live">live moment</button>
+  <button role="tab" id="tab-chat" aria-selected="false" data-mode="chat">chat log</button>
+  <button role="tab" id="tab-import" aria-selected="false" data-mode="import">import collection</button>
+</nav>
+
+<main>
+  <!-- live mode -->
+  <section id="mode-live" class="mode">
+    <label class="field">
+      <span>the moment (context text)</span>
+      <textarea id="live-context" rows="3" placeholder="e.g. everything is on fire and the deploy is burning again"></textarea>
+    </label>
+    <div class="chiprow" id="intent-chips" aria-label="intent"></div>
+    <div class="chiprow" id="register-chips" aria-label="register"></div>
+    <details class="expand">
+      <summary>more knobs</summary>
+      <label class="field"><span>target</span>
+        <select id="live-target">
+          <option value="">any target</option>
+          <option value="self">aimed at me</option>
+          <option value="them">aimed at them</option>
+          <option value="situation">aimed at the situation</option>
+          <option value="nobody">aimed at nobody</option>
+        </select>
+      </label>
+      <label class="field"><span>intensity <output id="intensity-out">any</output></span>
+        <input type="range" id="live-intensity" min="0" max="5" step="1" value="0">
+      </label>
+      <button type="button" class="ghost" id="reset-corrections">forget my corrections</button>
+    </details>
+    <button type="button" class="primary" id="live-go">show me three gestures</button>
+    <p class="status" id="live-status" role="status"></p>
+    <div id="live-results" class="cards"></div>
+  </section>
+
+  <!-- chat log mode -->
+  <section id="mode-chat" class="mode" hidden>
+    <label class="field">
+      <span>chat log (<code>name: text</code> per line; plain lines = unknown speaker)</span>
+      <textarea id="chat-input" rows="8" placeholder="oz: the deploy is on fire again&#10;tacitus: this is fine&#10;oz: ok"></textarea>
+    </label>
+    <button type="button" class="primary" id="chat-go">storyboard it</button>
+    <div class="row">
+      <button type="button" id="chat-sheet" disabled>export contact sheet png</button>
+      <button type="button" id="chat-html" disabled>export storyboard html</button>
+    </div>
+    <p class="status" id="chat-status" role="status"></p>
+    <div id="chat-results"></div>
+  </section>
+
+  <!-- import mode -->
+  <section id="mode-import" class="mode" hidden>
+    <p class="note">drop exported images here (the Google Photos collection, once exported). they stay on this device in indexeddb, join the same scoring pool, and replace the abstract seed panels. nothing is uploaded.</p>
+    <div id="dropzone" tabindex="0" role="button" aria-label="drop images or tap to pick files">
+      <strong>drop images</strong><span>or tap to pick files</span>
+      <input type="file" id="file-pick" accept="image/*" multiple hidden>
+    </div>
+    <details class="expand">
+      <summary>catalog backup</summary>
+      <div class="row">
+        <button type="button" id="catalog-export">export catalog json</button>
+        <label class="buttonlike">import catalog json
+          <input type="file" id="catalog-import" accept="application/json" hidden>
+        </label>
+      </div>
+      <p class="note">export includes your imported templates (with image data) and corrections. import merges by id.</p>
+    </details>
+    <p class="status" id="import-status" role="status"></p>
+    <div id="import-list" class="cards"></div>
+  </section>
+</main>
+
+<footer>
+  <p>seed panels are original abstract compositions of each archetype's grammar — no scraped meme art. your collection replaces them via import. scoring is a transparent heuristic; every candidate shows its reasons.</p>
+</footer>
+
+<script src="/assets/core.js"></script>
+<script src="/assets/render.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>
