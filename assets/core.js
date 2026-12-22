@@ -6,8 +6,11 @@
   "use strict";
 
   var FUNCTIONS = ["agree", "mock", "deflect", "escalate", "concede",
-    "callout", "self-own", "celebrate", "cope"];
-  var REGISTERS = ["wholesome", "deadpan", "unhinged", "spicy", "in-group"];
+    "callout", "self-own", "celebrate", "cope", "disbelief",
+    "approval", "disgust", "confusion", "threat", "affection",
+    "dismissal", "panic", "calm"];
+  var REGISTERS = ["wholesome", "deadpan", "unhinged", "spicy",
+    "in-group", "crude", "absurd"];
   var TARGETS = ["self", "them", "situation", "nobody"];
 
   var EMOTION_WORDS = ["love", "hate", "angry", "furious", "amazing",
@@ -95,10 +98,125 @@
     if (catalog) {
       var best = rankCandidates(catalog, { context: text }, {})[0];
       if (best && best.score >= 4) {
-        score += 1; reasons.push("strong archetype match: " + best.archetype.name);
+        score += 1; reasons.push("strong archetype match: " +
+          (best.archetype.name || best.archetype.id));
       }
     }
     return { score: score, reasons: reasons, silent: score < 2 };
+  }
+
+
+  /* ---------- tiered catalog (oz dec 22 2026) ----------
+     use what's available, agnostic to whether the data store is
+     in flight or fully set up; if things change mid-operation it
+     still functions with what it's got. tiers: seed archetypes
+     always present -> classified collection merged when reachable
+     -> archetype families / corrections overlay when present.
+     every field beyond id is optional; partial classification,
+     missing archetype family, and unratified labels are
+     first-class. scoring degrades per missing signal. */
+
+  function present(v) {
+    return v !== undefined && v !== null && v !== "" &&
+      !(Array.isArray(v) && v.length === 0);
+  }
+
+  // one raw entry from any tier -> scorer-shaped entry, or null if
+  // it has no usable identity. classification overlay precedence:
+  // oz-corrected > identity v2 suggested > v1 suggested > top-level.
+  function normalizeEntry(raw, source) {
+    if (!raw || typeof raw !== "object") return null;
+    var id = raw.id || (raw.hash ? "imported-" + String(raw.hash).slice(0, 12)
+                                  : null);
+    if (!id) return null;
+    var cls = raw.classification || {};
+    var v2 = (cls.v2 && cls.v2.suggested) || {};
+    var corrected = cls.corrected || {};
+    function pick(field) {
+      if (present(corrected[field])) return corrected[field];
+      if (present(v2[field])) return v2[field];
+      if (present(raw[field])) return raw[field];
+      if (cls.suggested && present(cls.suggested[field])) {
+        return cls.suggested[field];
+      }
+      return undefined;
+    }
+    var name = pick("name") || v2.archetype || raw.name || null;
+    var family = raw.archetype && typeof raw.archetype === "object"
+      ? raw.archetype : null;
+    return {
+      id: id,
+      name: name ? String(name) : null,
+      kind: pick("kind") || "other",
+      functions: pick("functions") || [],
+      register: pick("register") || null,
+      target: pick("target") || null,
+      intensity: present(pick("intensity")) ? pick("intensity") : null,
+      keywords: pick("keywords") || [],
+      visible_text: pick("visible_text") || "",
+      slots: raw.slots || [],
+      slotPreset: raw.slotPreset || null,
+      panels: raw.panels || null,
+      palette: raw.palette || null,
+      imageHref: raw.imageHref || raw.image || null,
+      thumbnail: raw.thumbnail || null,
+      archetypeFamily: family,
+      ratified: !!cls.ratified,
+      confidence: present(pick("confidence")) ? pick("confidence") : null,
+      source: source || raw.source || "catalog",
+      raw: raw
+    };
+  }
+
+  function normalizeCatalog(list, source) {
+    var out = [];
+    (list || []).forEach(function (raw) {
+      var e = normalizeEntry(raw, source);
+      if (e) out.push(e);
+    });
+    return out;
+  }
+
+  // merge tiers by id; later tiers win field-by-field only where
+  // they actually carry a value, so a partial overlay never erases
+  // a fuller earlier entry. local state (corrections) lives
+  // outside the catalog and is untouched by a mid-session re-merge.
+  function mergeCatalogs() {
+    var byId = {}, order = [];
+    Array.prototype.forEach.call(arguments, function (tier) {
+      (tier || []).forEach(function (entry) {
+        if (!entry || !entry.id) return;
+        if (!byId[entry.id]) {
+          byId[entry.id] = Object.assign({}, entry);
+          order.push(entry.id);
+          return;
+        }
+        var cur = byId[entry.id];
+        Object.keys(entry).forEach(function (k) {
+          if (k === "raw") {
+            cur.raw = Object.assign({}, cur.raw || {}, entry.raw || {});
+          } else if (present(entry[k])) {
+            cur[k] = entry[k];
+          }
+        });
+      });
+    });
+    return order.map(function (id) { return byId[id]; });
+  }
+
+  // one candidate per archetype family in a ranked list: the best
+  // instance represents the family, siblings follow after all
+  // distinct families. entries without a family are their own.
+  function dedupeByFamily(ranked) {
+    var seen = {}, first = [], rest = [];
+    ranked.forEach(function (r) {
+      var fam = r.archetype.archetypeFamily;
+      var key = fam ? (fam.id || fam.name) : null;
+      if (key && seen[key]) { rest.push(r); return; }
+      if (key) seen[key] = true;
+      first.push(r);
+    });
+    return first.concat(rest);
   }
 
   /* ---------- transparent scorer ---------- */
@@ -117,7 +235,16 @@
       score += hits.length * 2;
       why.push("keywords: " + hits.join(", "));
     }
-    if (opts.intent && a.functions.indexOf(opts.intent) >= 0) {
+    if (a.archetypeFamily && a.archetypeFamily.name &&
+        context.indexOf(a.archetypeFamily.name.toLowerCase()) >= 0) {
+      score += 3; why.push("archetype: " + a.archetypeFamily.name);
+    }
+    if (a.visible_text &&
+        context.indexOf(String(a.visible_text).toLowerCase()) >= 0 &&
+        a.visible_text.length >= 4) {
+      score += 2; why.push("visible text match");
+    }
+    if (opts.intent && (a.functions || []).indexOf(opts.intent) >= 0) {
       score += 4; why.push("function: " + opts.intent);
     }
     if (opts.register && a.register === opts.register) {
@@ -126,7 +253,7 @@
     if (opts.target && a.target === opts.target) {
       score += 1.5; why.push("target: " + opts.target);
     }
-    if (opts.intensity) {
+    if (opts.intensity && a.intensity != null) {
       var d = Math.abs(a.intensity - opts.intensity);
       if (d === 0) { score += 1; why.push("intensity match"); }
       else if (d >= 3) { score -= 1.5; why.push("intensity far off"); }
@@ -144,12 +271,13 @@
   }
 
   function rankCandidates(catalog, opts, corrections) {
-    return catalog.map(function (a) {
+    var ranked = (catalog || []).map(function (a) {
       return scoreArchetype(a, opts, corrections);
     }).sort(function (x, y) {
       return y.score - x.score ||
-        x.archetype.id.localeCompare(y.archetype.id);
+        String(x.archetype.id).localeCompare(String(y.archetype.id));
     });
+    return dedupeByFamily(ranked);
   }
 
   /* ---------- slot text ---------- */
@@ -174,7 +302,7 @@
     var phrase = extractPhrase(contextText);
     var used = false;
     var out = {};
-    a.slots.forEach(function (s) {
+    (a.slots || []).forEach(function (s) {
       if (s.default && s.default.indexOf("{text}") >= 0) {
         out[s.role] = s.default.replace("{text}", phrase);
         used = true;
@@ -182,7 +310,7 @@
         out[s.role] = s.default || "";
       }
     });
-    if (!used && a.slots.length && phrase) {
+    if (!used && (a.slots || []).length && phrase) {
       out[a.slots[0].role] = phrase;
     }
     return out;
@@ -359,6 +487,8 @@
     rankCandidates: rankCandidates, extractPhrase: extractPhrase,
     fillSlots: fillSlots, assignBeats: assignBeats,
     wrapText: wrapText, fitText: fitText,
+    normalizeEntry: normalizeEntry, normalizeCatalog: normalizeCatalog,
+    mergeCatalogs: mergeCatalogs, dedupeByFamily: dedupeByFamily,
     fitWithin: fitWithin, cleanImportName: cleanImportName,
     importDedupeKey: importDedupeKey, planImport: planImport,
     keepGifAsIs: keepGifAsIs

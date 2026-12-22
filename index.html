@@ -96,7 +96,12 @@
           <input type="file" id="catalog-import" accept="application/json" hidden>
         </label>
       </div>
-      <p class="note">export includes your imported templates (with image data) and corrections. import merges by id.</p>
+      <p class="note">export includes your imported templates (with image data) and corrections. import merges by id; partial entries (classification without images, families without classification) are fine — the pool works with what's there.</p>
+      <div class="row">
+        <input type="url" id="catalog-url" placeholder="catalog json url (optional tier)" aria-label="catalog json url">
+        <button type="button" id="catalog-url-load">load / refresh</button>
+      </div>
+      <p class="note">a catalog url merges over the seed pool and can refresh mid-session; corrections and imported images are preserved. unreachable just means seed + imported.</p>
     </details>
     <p class="status" id="import-status" role="status"></p>
     <ul class="failures" id="import-failures" hidden></ul>

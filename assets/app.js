@@ -8,12 +8,29 @@
   var esc = render.esc;
 
   var seedCatalog = [];
+  var remoteCatalog = [];      // classified collection tier, partial ok
   var imported = [];           // archetype-shaped, with imageHref
   var corrections = loadCorrections();
   var selectedIntent = "", selectedRegister = "";
   var chatAssigned = null;     // last storyboard state
 
-  function catalog() { return seedCatalog.concat(imported); }
+  // tiered catalog (oz dec 22): seed always present, classified
+  // collection merged when reachable, families/corrections overlay
+  // when present. re-merging mid-session never touches corrections
+  // or imported images; partial entries are first-class.
+  function catalog() {
+    return core.mergeCatalogs(
+      core.normalizeCatalog(seedCatalog, "seed"),
+      core.normalizeCatalog(remoteCatalog, "collection"),
+      core.normalizeCatalog(imported, "imported"));
+  }
+  function catalogStatus() {
+    return seedCatalog.length + " seed archetypes" +
+      (remoteCatalog.length
+        ? " + " + remoteCatalog.length + " collection entries" : "") +
+      (imported.length ? " + " + imported.length + " imported" : "") +
+      " loaded.";
+  }
 
   /* ---------- persistence ---------- */
   function loadCorrections() {
@@ -192,7 +209,7 @@
       var card = document.createElement("article");
       card.className = "card";
       card.innerHTML =
-        "<h3>" + esc(a.name) + "</h3>" +
+        "<h3>" + esc(a.name || a.id) + "</h3>" +
         '<p class="meta">' + esc(a.functions.join(" · ")) + " — " +
         esc(a.register) + ", aimed at " + esc(a.target) +
         ", intensity " + a.intensity + "/5 · score " +
@@ -227,8 +244,8 @@
         } else if (act === "up" || act === "down" || act === "notThis") {
           correct(a.id, act);
           status.textContent = act === "up"
-            ? "noted — " + a.name + " weighs more next time."
-            : "noted — " + a.name + " weighs less next time." +
+            ? "noted — " + (a.name || a.id) + " weighs more next time."
+            : "noted — " + (a.name || a.id) + " weighs less next time." +
               (act === "notThis" ? " re-rolling…" : "");
           if (act === "notThis") runLive();
         }
@@ -295,7 +312,7 @@
       el.innerHTML = head +
         '<div class="preview">' +
         render.buildSvg(a, entry.slotText) + "</div>" +
-        '<p class="meta">' + esc(a.name) + " · candidate " +
+        '<p class="meta">' + esc(a.name || a.id) + " · candidate " +
         ((entry.pick % entry.candidates.length) + 1) + " of " +
         entry.candidates.length + "</p>" + whyHtml(cand.why) +
         slotFieldsHtml(a, entry.slotText) +
@@ -384,7 +401,7 @@
       var cand = entry.candidates[entry.pick % entry.candidates.length];
       return "<section>" + head +
         render.buildSvg(cand.archetype, entry.slotText) +
-        "<p>" + esc(cand.archetype.name) + " · " +
+        "<p>" + esc(cand.archetype.name || cand.archetype.id) + " · " +
         esc(cand.why.join("; ")) + "</p></section>";
     }).join("\n");
     var html = "<!doctype html><html lang=\"en\"><head><meta charset=" +
@@ -676,10 +693,17 @@
       var incoming = payload.imported || payload.archetypes || [];
       var byId = {};
       imported.forEach(function (t) { byId[t.id] = t; });
+      var partial = [];
       incoming.forEach(function (t) {
-        if (t && t.id && t.imageHref) byId[t.id] = t;
+        if (!t || !(t.id || t.hash)) return;
+        if (t.imageHref) byId[t.id] = t;
+        else partial.push(t);  // partial classification is fine
       });
       imported = Object.keys(byId).map(function (k) { return byId[k]; });
+      remoteCatalog = core.mergeCatalogs(
+        core.normalizeCatalog(remoteCatalog, "collection"),
+        core.normalizeCatalog(partial, "collection"))
+        .map(function (e) { return e.raw; });
       if (payload.corrections) {
         corrections = Object.assign({}, corrections, payload.corrections);
         saveCorrections();
@@ -691,10 +715,34 @@
     }).then(function () {
       renderImported();
       $("#import-status").textContent =
-        "catalog imported and merged by id.";
+        "catalog imported and merged by id. " + catalogStatus();
     }).catch(function (e) {
       $("#import-status").textContent = "catalog import failed: " +
         e.message;
+    });
+  }
+
+  function loadCatalogUrl(url) {
+    if (!url) return;
+    $("#import-status").textContent = "loading catalog…";
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).then(function (payload) {
+      var incoming = payload.archetypes || payload.imported || payload;
+      remoteCatalog = core.mergeCatalogs(
+        core.normalizeCatalog(remoteCatalog, "collection"),
+        core.normalizeCatalog(incoming, "collection"))
+        .map(function (e) { return e.raw; });
+      try { localStorage.setItem("rp-catalog-url", url); } catch (e) {}
+      $("#import-status").textContent =
+        "catalog merged from url. " + catalogStatus();
+      $("#live-status").textContent = catalogStatus();
+    }).catch(function (e) {
+      // unreachable tier degrades to what's already loaded
+      $("#import-status").textContent =
+        "catalog url unreachable (" + e.message +
+        ") — working with what's loaded. " + catalogStatus();
     });
   }
 
@@ -764,6 +812,12 @@
       if (e.target.files[0]) importCatalog(e.target.files[0]);
       e.target.value = "";
     });
+    var urlInput = $("#catalog-url");
+    try { urlInput.value = localStorage.getItem("rp-catalog-url") || ""; }
+    catch (e) {}
+    $("#catalog-url-load").addEventListener("click", function () {
+      loadCatalogUrl(urlInput.value.trim());
+    });
 
     var catalogReady = window.RP_CATALOG
       ? Promise.resolve(window.RP_CATALOG)
@@ -776,9 +830,8 @@
     }).then(function (stored) {
       imported = stored;
       renderImported();
-      $("#live-status").textContent = seedCatalog.length +
-        " seed archetypes loaded" +
-        (imported.length ? " + " + imported.length + " imported." : ".");
+      $("#live-status").textContent = catalogStatus();
+      if (urlInput.value.trim()) loadCatalogUrl(urlInput.value.trim());
     }).catch(function (e) {
       $("#live-status").textContent = "catalog failed to load: " +
         e.message;

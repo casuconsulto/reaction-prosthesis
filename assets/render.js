@@ -118,7 +118,7 @@
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w +
       " " + h + '" width="' + w + '" height="' + h + '" role="img" ' +
-      'aria-label="' + esc(a.name) + '"><defs>' + PATTERNS + "</defs>" +
+      'aria-label="' + esc(a.name || a.id) + '"><defs>' + PATTERNS + "</defs>" +
       '<rect width="' + w + '" height="' + h + '" fill="#101418"/>' +
       body + "</svg>";
   }
