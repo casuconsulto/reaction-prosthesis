@@ -118,6 +118,7 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
   .card .feedback{grid-template-columns:1fr 1fr 1fr}
   .row>*{flex-basis:100%}
 }
+.failures{color:var(--muted);margin:0 0 12px;padding-left:20px;font-size:14px}
 
 </style>
 </head>
@@ -181,7 +182,7 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
 
   <!-- import mode -->
   <section id="mode-import" class="mode" hidden>
-    <p class="note">drop exported images here (the Google Photos collection, once exported). they stay on this device in indexeddb, join the same scoring pool, and replace the abstract seed panels. nothing is uploaded.</p>
+    <p class="note">drop exported images here. they stay on this device in indexeddb (downscaled to max 1200px, duplicates skipped), join the same scoring pool, and replace the abstract seed panels. nothing is uploaded. honest limit: this tab is for batches, not archives — thousands of images belong in the vm-side ingest tool, not a phone browser.</p>
     <div id="dropzone" tabindex="0" role="button" aria-label="drop images or tap to pick files">
       <strong>drop images</strong><span>or tap to pick files</span>
       <input type="file" id="file-pick" accept="image/*" multiple hidden>
@@ -197,6 +198,7 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
       <p class="note">export includes your imported templates (with image data) and corrections. import merges by id.</p>
     </details>
     <p class="status" id="import-status" role="status"></p>
+    <ul class="failures" id="import-failures" hidden></ul>
     <div id="import-list" class="cards"></div>
   </section>
 </main>
@@ -3066,13 +3068,68 @@ window.RP_CATALOG = {
     return { size: 16, lines: wrapText(text, maxChars2) };
   }
 
+  /* ---------- import helpers (pure; app.js does the dom work) ---------- */
+
+  // fit w×h inside maxDim, preserving aspect; never upscale.
+  function fitWithin(w, h, maxDim) {
+    maxDim = maxDim || 1200;
+    if (!w || !h) return { w: 0, h: 0, scaled: false };
+    var scale = Math.min(1, maxDim / Math.max(w, h));
+    return {
+      w: Math.max(1, Math.round(w * scale)),
+      h: Math.max(1, Math.round(h * scale)),
+      scaled: scale < 1
+    };
+  }
+
+  function cleanImportName(filename) {
+    var name = String(filename || "").replace(/\.[^.]+$/, "")
+      .replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    return name || "imported template";
+  }
+
+  // cheap duplicate identity before any bytes are read: name + size.
+  function importDedupeKey(file) {
+    return String(file && file.name || "").toLowerCase() + "|" +
+      (file && file.size || 0);
+  }
+
+  // partition an incoming file list against keys already stored (and
+  // repeats inside the batch itself). files are {name, size, type}.
+  function planImport(files, existingKeys) {
+    var seen = {};
+    (existingKeys || []).forEach(function (k) { seen[k] = true; });
+    var plan = { accept: [], duplicates: [], nonImages: [] };
+    Array.prototype.forEach.call(files || [], function (f) {
+      if (!f.type || f.type.indexOf("image/") !== 0) {
+        plan.nonImages.push(f);
+        return;
+      }
+      var key = importDedupeKey(f);
+      if (seen[key]) { plan.duplicates.push(f); return; }
+      seen[key] = true;
+      plan.accept.push(f);
+    });
+    return plan;
+  }
+
+  // small gifs keep their animation: store the original bytes.
+  // anything bigger goes through canvas downscale like the rest.
+  function keepGifAsIs(file, maxBytes) {
+    return !!file && file.type === "image/gif" &&
+      file.size <= (maxBytes || 2000000);
+  }
+
   var api = {
     FUNCTIONS: FUNCTIONS, REGISTERS: REGISTERS, TARGETS: TARGETS,
     tokenize: tokenize, parseLog: parseLog, groupBeats: groupBeats,
     salience: salience, scoreArchetype: scoreArchetype,
     rankCandidates: rankCandidates, extractPhrase: extractPhrase,
     fillSlots: fillSlots, assignBeats: assignBeats,
-    wrapText: wrapText, fitText: fitText
+    wrapText: wrapText, fitText: fitText,
+    fitWithin: fitWithin, cleanImportName: cleanImportName,
+    importDedupeKey: importDedupeKey, planImport: planImport,
+    keepGifAsIs: keepGifAsIs
   };
   root.RP_CORE = api;
   if (typeof module !== "undefined" && module.exports) {
@@ -3613,41 +3670,108 @@ window.RP_CATALOG = {
       "svg{width:100%;height:auto;border-radius:12px}" +
       "section{margin:28px 0}</style></head><body>" +
       "<h1>reaction storyboard</h1><p>generated " + stamp +
-      " by reaction-prosthesis</p>" + body + "<!-- static fallback built 2026-12-22T02:29:47.771Z from commit 4c1e2e1 -->
+      " by reaction-prosthesis</p>" + body + "<!-- static fallback built 2026-12-22T04:08:43.757Z from commit d130198 -->
 </body></html>";
     download(new Blob([html], { type: "text/html" }),
       "reaction-storyboard.html");
     $("#chat-status").textContent = "storyboard html downloaded.";
   }
 
-  /* ---------- import mode ---------- */
-  function fileToTemplate(file) {
+  /* ---------- import mode ----------
+     hardened for bulk drops: sequential per-file processing with ui
+     yields, canvas downscale before indexeddb, duplicate skip,
+     per-file failure isolation. still: thousands of images belong in
+     tools/ingest on the vm, not in a phone browser — see docs/spec.md. */
+  var importing = false;
+  var showAllImported = false;
+  var IMPORT_RENDER_CAP = 60;
+  var HASH_MAX_BYTES = 25 * 1024 * 1024;
+
+  function yieldUi() {
+    return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+
+  function sha256Hex(file) {
+    if (!window.crypto || !crypto.subtle || file.size > HASH_MAX_BYTES) {
+      return Promise.resolve(null);
+    }
+    return file.arrayBuffer().then(function (buf) {
+      return crypto.subtle.digest("SHA-256", buf);
+    }).then(function (digest) {
+      return Array.prototype.map.call(new Uint8Array(digest),
+        function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    }).catch(function () { return null; });
+  }
+
+  function loadImageEl(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error("image decode failed")); };
+      img.src = src;
+    });
+  }
+
+  function blobToDataUrl(blob) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
-      reader.onload = function () {
-        var img = new Image();
-        img.onload = function () {
-          var name = file.name.replace(/\.[^.]+$/, "")
-            .replace(/[-_]+/g, " ").toLowerCase();
-          resolve({
-            id: "imported-" + Date.now().toString(36) + "-" +
-              Math.random().toString(36).slice(2, 7),
-            name: name || "imported template",
-            functions: ["mock"], register: "deadpan",
-            target: "situation", intensity: 3,
-            keywords: name.split(/\s+/).filter(Boolean),
-            w: 800, h: 800, panels: [],
-            imageHref: reader.result,
-            slotPreset: "bottom",
-            slots: render.presetSlots("bottom", 800, 800),
-            imported: true
-          });
-        };
-        img.onerror = reject;
-        img.src = reader.result;
-      };
+      reader.onload = function () { resolve(reader.result); };
       reader.onerror = reject;
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // one file -> template. downscales to max 1200px before storage;
+  // small gifs keep their animation (original bytes stored).
+  function fileToTemplate(file, hash) {
+    var name = core.cleanImportName(file.name);
+    function build(imageHref, w, h) {
+      return {
+        id: hash ? "imported-" + hash.slice(0, 12)
+          : "imported-" + Date.now().toString(36) + "-" +
+            Math.random().toString(36).slice(2, 7),
+        name: name,
+        functions: ["mock"], register: "deadpan",
+        target: "situation", intensity: 3,
+        keywords: name.split(/\s+/).filter(Boolean),
+        w: w, h: h, panels: [],
+        imageHref: imageHref,
+        slotPreset: "bottom",
+        slots: render.presetSlots("bottom", w, h),
+        sourceName: file.name, sourceSize: file.size,
+        sourceHash: hash || null,
+        imported: true
+      };
+    }
+    if (core.keepGifAsIs(file)) {
+      return blobToDataUrl(file).then(function (dataUrl) {
+        return loadImageEl(dataUrl).then(function (img) {
+          return build(dataUrl, img.naturalWidth || 800,
+            img.naturalHeight || 800);
+        });
+      });
+    }
+    var url = URL.createObjectURL(file);
+    return loadImageEl(url).then(function (img) {
+      var fit = core.fitWithin(img.naturalWidth, img.naturalHeight, 1200);
+      var canvas = document.createElement("canvas");
+      canvas.width = fit.w; canvas.height = fit.h;
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, fit.w, fit.h);
+      ctx.drawImage(img, 0, 0, fit.w, fit.h);
+      URL.revokeObjectURL(url);
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (!blob) { reject(new Error("downscale encode failed")); return; }
+          blobToDataUrl(blob).then(function (dataUrl) {
+            resolve(build(dataUrl, fit.w, fit.h));
+          }, reject);
+        }, "image/jpeg", 0.88);
+      });
+    }).catch(function (e) {
+      URL.revokeObjectURL(url);
+      throw e;
     });
   }
 
@@ -3667,7 +3791,23 @@ window.RP_CATALOG = {
         " archetypes) is carrying the load.</p>";
       return;
     }
-    imported.forEach(function (t) {
+    // cap the render: thousands of cards decoding at once helps nobody.
+    var visible = showAllImported
+      ? imported : imported.slice(0, IMPORT_RENDER_CAP);
+    if (imported.length > visible.length) {
+      var note = document.createElement("p");
+      note.className = "note";
+      note.innerHTML = "showing " + visible.length + " of " +
+        imported.length + " imported templates. " +
+        '<button type="button" id="import-show-all">show all</button>';
+      wrap.appendChild(note);
+      note.querySelector("#import-show-all")
+        .addEventListener("click", function () {
+          showAllImported = true;
+          renderImported();
+        });
+    }
+    visible.forEach(function (t) {
       var card = document.createElement("article");
       card.className = "card";
       card.innerHTML =
@@ -3720,24 +3860,77 @@ window.RP_CATALOG = {
     });
   }
 
+  function renderImportFailures(failures) {
+    var el = $("#import-failures");
+    if (!el) return;
+    el.innerHTML = failures.map(function (f) {
+      return "<li>✗ " + esc(f.name) + " — " + esc(f.error) + "</li>";
+    }).join("");
+    el.hidden = !failures.length;
+  }
+
   function importFiles(files) {
-    var images = Array.prototype.filter.call(files, function (f) {
-      return f.type.indexOf("image/") === 0;
-    });
-    if (!images.length) {
-      $("#import-status").textContent = "no image files in that drop.";
+    var status = $("#import-status");
+    if (importing) {
+      status.textContent = "an import is already running — " +
+        "let it finish before dropping more.";
       return;
     }
-    Promise.all(images.map(fileToTemplate)).then(function (templates) {
-      return Promise.all(templates.map(idbPut)).then(function () {
-        imported = imported.concat(templates);
-        renderImported();
-        $("#import-status").textContent = templates.length +
-          " template(s) imported and stored on this device. " +
-          "tag them below so the scorer can find them.";
+    var existingKeys = imported.map(function (t) {
+      return core.importDedupeKey(
+        { name: t.sourceName || t.name, size: t.sourceSize || 0 });
+    });
+    var knownHashes = {};
+    imported.forEach(function (t) {
+      if (t.sourceHash) knownHashes[t.sourceHash] = true;
+    });
+    var plan = core.planImport(files, existingKeys);
+    if (!plan.accept.length) {
+      status.textContent = "nothing new to import" +
+        (plan.duplicates.length
+          ? " — " + plan.duplicates.length + " duplicate(s) skipped" : "") +
+        (plan.nonImages.length
+          ? ", " + plan.nonImages.length + " non-image(s) ignored" : "") +
+        ".";
+      return;
+    }
+    importing = true;
+    renderImportFailures([]);
+    var failures = [], added = 0, hashDupes = 0;
+    var chain = Promise.resolve();
+    plan.accept.forEach(function (file, i) {
+      chain = chain.then(function () {
+        status.textContent = "importing " + (i + 1) + "/" +
+          plan.accept.length + "… " + file.name;
+        return sha256Hex(file).then(function (hash) {
+          if (hash && knownHashes[hash]) { hashDupes += 1; return null; }
+          if (hash) knownHashes[hash] = true;
+          return fileToTemplate(file, hash).then(function (template) {
+            return idbPut(template).then(function () {
+              imported.push(template);
+              added += 1;
+            });
+          });
+        }).catch(function (e) {
+          failures.push({ name: file.name,
+                          error: e.message || String(e) });
+        }).then(yieldUi);
       });
-    }).catch(function (e) {
-      $("#import-status").textContent = "import failed: " + e.message;
+    });
+    chain.then(function () {
+      importing = false;
+      renderImported();
+      renderImportFailures(failures);
+      status.textContent = added + " template(s) imported and stored " +
+        "on this device" +
+        (plan.duplicates.length + hashDupes
+          ? ", " + (plan.duplicates.length + hashDupes) +
+            " duplicate(s) skipped" : "") +
+        (plan.nonImages.length
+          ? ", " + plan.nonImages.length + " non-image(s) ignored" : "") +
+        (failures.length
+          ? ", " + failures.length + " failed (listed below)" : "") +
+        ". tag them below so the scorer can find them.";
     });
   }
 
@@ -3767,7 +3960,10 @@ window.RP_CATALOG = {
         corrections = Object.assign({}, corrections, payload.corrections);
         saveCorrections();
       }
-      return Promise.all(imported.map(idbPut));
+      return imported.reduce(function (chain, t) {
+        return chain.then(function () { return idbPut(t); })
+          .then(yieldUi);
+      }, Promise.resolve());
     }).then(function () {
       renderImported();
       $("#import-status").textContent =

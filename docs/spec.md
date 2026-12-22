@@ -1,11 +1,15 @@
 # reaction-prosthesis — spec v1
 
 provenance: oz, dec 11 2026 — a collection of major meme archetypes
-(in his Google Photos; album-vs-scattered still unanswered) turned into
-a tool that pastes an appropriate meme at any time, filling content in
-place: "a reactive reaction image prosthesis." second mode, same
-conversation: take a chat log, turn it into a series of reaction
-images best matching each turn. oz said "go" dec 21 2026; this is v1.
+in his Google Photos turned into a tool that pastes an appropriate
+meme at any time, filling content in place: "a reactive reaction
+image prosthesis." second mode, same conversation: take a chat log,
+turn it into a series of reaction images best matching each turn.
+oz said "go" dec 21 2026; v1 shipped to dev that evening. later the
+same night the collection question got answered: 3–4 Google Photos
+albums, one ~425 mb / ~3,000 items. oz will share album links rather
+than download; links pending. slice 2 (bulk ingest) built dec 21
+under oz's explicit go-ahead.
 
 ## framing
 
@@ -62,11 +66,61 @@ assets present; meaningful static fallback (same renderer/data,
 standalone single file, stamped, verified, not separately deployed);
 dev channel only until oz approves preview promotion in words.
 
+## slice 2: bulk ingest (the archive path)
+
+at 3,000 items the collection is an archive, not a template folder.
+nobody hand-tags 3,000 images; the pipeline is dedupe → cluster →
+classify in batches → oz ratifies samples.
+
+- `tools/ingest album1.zip album2.zip album3/ --out
+  ~/workspace/reaction-prosthesis-collection` (python3 + Pillow, no
+  new deps). streaming one file at a time, manifest flushed
+  atomically as it goes, rerun resumes by hash and merges provenance.
+  exact dedupe by sha256 across albums with full provenance (album,
+  filename, path, source); near-duplicate clustering by 64-bit
+  perceptual dhash (hamming ≤ 6, banded candidate lookup so it stays
+  cheap past 3,000), canonical pick = largest/highest-res, variants
+  listed. derivatives max 1200px jpeg (exif-transposed, alpha
+  flattened), thumbnails ~320px, small animated gifs kept as-is,
+  bigger ones first-frame + note. videos, Google Photos `.json`
+  sidecars, heic/unsupported counted and reported by category;
+  per-file failures isolated, run continues.
+- outputs: `manifest.json` (hash, dhash, cluster, provenance,
+  original size/dims, derivative/thumb paths, album tags, notes,
+  failures, category counts), contact sheets paginated 100/page with
+  an index, grouped by album, thumbnail + filename + short hash +
+  cluster badge (★ canonical / variant — never color alone), and
+  `catalog-stubs.json` in classification-queue shape: kind
+  unknown (template / filled-instance / reaction-face / unknown),
+  empty function/register/target, classification
+  {status, confidence, provenance, suggested, ratified}. the
+  classifier itself is a later slice; stubs are its queue.
+- collection output lives outside the deployed tree by default,
+  gitignored if pointed inside it. collection images are never
+  committed to the public repo or published to the dev site without
+  oz's explicit call — derivatives hosting is his open decision
+  (the dev site is public).
+- web import tab hardened for batches: sequential processing with
+  ui yields, canvas downscale to 1200px before indexeddb, small
+  animated gifs preserved, progress count, per-file failure list,
+  duplicate skip by name+size and sha256 (≤25 mb), re-entry guard,
+  imported-list render capped with show-all. honest limit, stated
+  in the ui: batches yes, archives no — thousands of images in a
+  phone browser's indexeddb is the wrong shape regardless of
+  hardening. the archive goes through `tools/ingest`.
+
+bulk route end to end: albums → share links / zips → `tools/ingest`
+→ manifest + contact sheets → classification queue → ratify samples
+→ catalog → scoring pool.
+
 ## owed / open
 
-- oz eyeball on phone (390px layout, clipboard paste into a real chat).
-- album-vs-scattered answer for the Google Photos collection, then an
-  export to feed the import path.
+- oz eyeball on phone (390px layout, clipboard paste into a real
+  chat, hardened import with a small batch first).
+- album share links from oz, then run ingest for real.
+- derivatives hosting call (oz): where classified collection images
+  are served from, given the dev site is public.
 - preview promotion is oz's call.
-- later: hardchats `/meme` surface, hotkey/clipboard daemon shape,
-  learned per-speaker taste from chat-log corrections.
+- later: batched classifier over the stub queue, hardchats `/meme`
+  surface, hotkey/clipboard daemon shape, learned per-speaker taste
+  from chat-log corrections.
