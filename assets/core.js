@@ -300,13 +300,68 @@
     return { size: 16, lines: wrapText(text, maxChars2) };
   }
 
+  /* ---------- import helpers (pure; app.js does the dom work) ---------- */
+
+  // fit w×h inside maxDim, preserving aspect; never upscale.
+  function fitWithin(w, h, maxDim) {
+    maxDim = maxDim || 1200;
+    if (!w || !h) return { w: 0, h: 0, scaled: false };
+    var scale = Math.min(1, maxDim / Math.max(w, h));
+    return {
+      w: Math.max(1, Math.round(w * scale)),
+      h: Math.max(1, Math.round(h * scale)),
+      scaled: scale < 1
+    };
+  }
+
+  function cleanImportName(filename) {
+    var name = String(filename || "").replace(/\.[^.]+$/, "")
+      .replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    return name || "imported template";
+  }
+
+  // cheap duplicate identity before any bytes are read: name + size.
+  function importDedupeKey(file) {
+    return String(file && file.name || "").toLowerCase() + "|" +
+      (file && file.size || 0);
+  }
+
+  // partition an incoming file list against keys already stored (and
+  // repeats inside the batch itself). files are {name, size, type}.
+  function planImport(files, existingKeys) {
+    var seen = {};
+    (existingKeys || []).forEach(function (k) { seen[k] = true; });
+    var plan = { accept: [], duplicates: [], nonImages: [] };
+    Array.prototype.forEach.call(files || [], function (f) {
+      if (!f.type || f.type.indexOf("image/") !== 0) {
+        plan.nonImages.push(f);
+        return;
+      }
+      var key = importDedupeKey(f);
+      if (seen[key]) { plan.duplicates.push(f); return; }
+      seen[key] = true;
+      plan.accept.push(f);
+    });
+    return plan;
+  }
+
+  // small gifs keep their animation: store the original bytes.
+  // anything bigger goes through canvas downscale like the rest.
+  function keepGifAsIs(file, maxBytes) {
+    return !!file && file.type === "image/gif" &&
+      file.size <= (maxBytes || 2000000);
+  }
+
   var api = {
     FUNCTIONS: FUNCTIONS, REGISTERS: REGISTERS, TARGETS: TARGETS,
     tokenize: tokenize, parseLog: parseLog, groupBeats: groupBeats,
     salience: salience, scoreArchetype: scoreArchetype,
     rankCandidates: rankCandidates, extractPhrase: extractPhrase,
     fillSlots: fillSlots, assignBeats: assignBeats,
-    wrapText: wrapText, fitText: fitText
+    wrapText: wrapText, fitText: fitText,
+    fitWithin: fitWithin, cleanImportName: cleanImportName,
+    importDedupeKey: importDedupeKey, planImport: planImport,
+    keepGifAsIs: keepGifAsIs
   };
   root.RP_CORE = api;
   if (typeof module !== "undefined" && module.exports) {

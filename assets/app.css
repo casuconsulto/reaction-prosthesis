@@ -94,3 +94,4 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
   .card .feedback{grid-template-columns:1fr 1fr 1fr}
   .row>*{flex-basis:100%}
 }
+.failures{color:var(--muted);margin:0 0 12px;padding-left:20px;font-size:14px}
