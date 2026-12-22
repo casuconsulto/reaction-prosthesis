@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""correction capture for classification ratification + archetype groups.
+
+oz ratifies machine-suggested labels on generated local pages
+(ratify.html / groups.html in the collection dir, unpublished).
+verdicts save on-device (localstorage) as he goes; export produces a
+corrections json; `apply` merges it into the catalog: ratified=true
+with oz provenance, corrected fields override the top-level fields,
+suggested labels are never deleted.
+
+usage:
+  tools/corrections ratify-page --collection DIR
+  tools/corrections groups-page --collection DIR
+  tools/corrections apply --collection DIR --file corrections.json
+"""
+import argparse
+import html
+import json
+import random
+from datetime import datetime, timezone
+from pathlib import Path
+
+VERDICTS = ["right", "wrong-name", "wrong-kind", "wrong-function", "other"]
+GROUP_VERDICTS = ["group-right", "split", "merge-note", "other"]
+CORRECTABLE = ["name", "kind", "functions", "register", "target",
+               "intensity", "keywords", "visible_text", "archetype"]
+
+
+def load_json(path, default=None):
+    p = Path(path)
+    if not p.exists():
+        return default
+    return json.loads(p.read_text())
+
+
+def seed_corrections(collection):
+    doc = load_json(Path(collection) / "corrections-oz.json", {}) or {}
+    out = []
+    for c in doc.get("corrections", []):
+        verdict = c.get("verdict", "other")
+        # seed verdicts from chat may be compound; map to page vocab,
+        # original wording survives in the note.
+        if verdict not in VERDICTS:
+            if "kind" in verdict:
+                verdict = "wrong-kind"
+            elif "name" in verdict:
+                verdict = "wrong-name"
+            elif "function" in verdict:
+                verdict = "wrong-function"
+            else:
+                verdict = "other"
+        out.append({"id": c["id"], "verdict": verdict,
+                    "note": c.get("oz_note", ""),
+                    "corrected": c.get("corrected", {}),
+                    "date": c.get("date"), "source": "oz-chat-seed"})
+    return out
+
+
+def apply_corrections(collection, corrections, log=print):
+    """Merge corrections into catalog-stubs + classified-catalog.
+
+    Returns counts. Suggested labels preserved under
+    classification.suggested; corrected fields land in
+    classification.corrected and override top-level catalog fields.
+    Group corrections mark archetypes.json families ratified.
+    """
+    collection = Path(collection)
+    by_id = {}
+    for c in corrections:
+        if c.get("id"):
+            by_id[c["id"]] = c  # later wins
+    applied = unknown = 0
+    for fname in ("catalog-stubs.json", "classified-catalog.json"):
+        path = collection / fname
+        doc = load_json(path)
+        if not doc:
+            continue
+        seen = set()
+        for entry in doc.get("archetypes", []):
+            c = by_id.get(entry.get("id"))
+            if not c:
+                continue
+            seen.add(entry["id"])
+            cls = entry.setdefault("classification", {})
+            corrected = {k: v for k, v in (c.get("corrected") or {}).items()
+                         if k in CORRECTABLE and v not in (None, "", [])}
+            if c.get("verdict") == "right" and not corrected:
+                corrected = dict(cls.get("suggested") or {})
+            cls["ratified"] = True
+            cls["ratification"] = {
+                "verdict": c.get("verdict", "other"),
+                "note": c.get("note", ""),
+                "date": c.get("date") or
+                        datetime.now(timezone.utc).isoformat(),
+                "provenance": c.get("source", "oz-ratify"),
+            }
+            if corrected:
+                cls["corrected"] = corrected
+                for k, v in corrected.items():
+                    entry[k] = v
+            applied += 1
+        if fname == "catalog-stubs.json":
+            unknown = len(set(by_id) - seen)
+        doc["generated_at"] = datetime.now(timezone.utc).isoformat()
+        path.write_text(json.dumps(doc, indent=1))
+
+    group_applied = 0
+    arch_path = collection / "archetypes.json"
+    arch = load_json(arch_path)
+    group_corrections = [c for c in corrections
+                         if c.get("archetype_id") or
+                         c.get("verdict") in GROUP_VERDICTS and c.get("id")]
+    if arch and group_corrections:
+        gby = {(c.get("archetype_id") or c.get("id")): c
+               for c in group_corrections}
+        for fam in arch.get("archetypes", []):
+            c = gby.get(fam.get("id"))
+            if c:
+                fam["ratified"] = True
+                fam["ratification"] = {
+                    "verdict": c.get("verdict"), "note": c.get("note", ""),
+                    "date": c.get("date") or
+                            datetime.now(timezone.utc).isoformat(),
+                    "provenance": c.get("source", "oz-groups"),
+                }
+                group_applied += 1
+        arch_path.write_text(json.dumps(arch, indent=1))
+    counts = {"applied": applied, "unknown_ids": unknown,
+              "group_applied": group_applied}
+    log(json.dumps(counts))
+    return counts
+
+
+# ---------------- page generation ----------------
+
+PAGE_CSS = """
+body{font-family:system-ui;margin:0;padding:16px;max-width:1200px;
+margin-inline:auto;line-height:1.35}
+.grid{display:grid;gap:16px;
+grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+figure{margin:0;border:1px solid #888;border-radius:10px;padding:10px}
+figure img{width:100%;aspect-ratio:1;object-fit:contain;background:#222}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.strip img{width:96px;height:96px;object-fit:contain;background:#222;flex:0 0 auto}
+.verdicts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.verdicts button{min-height:44px;padding:8px 12px;border-radius:999px;
+border:2px solid #666;background:transparent;color:inherit;font:inherit}
+.verdicts button[aria-pressed=true]{border-width:3px;font-weight:700;
+text-decoration:underline}
+input[type=text]{width:100%;min-height:44px;box-sizing:border-box;font:inherit;
+padding:8px;border-radius:8px}
+.bar{position:sticky;top:0;background:Canvas;padding:10px 0;z-index:2;
+display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar button{min-height:44px;padding:8px 14px;font:inherit;border-radius:8px}
+.done{outline:3px solid currentColor;outline-offset:-3px}
+small{opacity:.85}
+"""
+
+CAPTURE_JS = """
+const KEY=window.__KEY__, SEED=window.__SEED__||[];
+let state={};
+try{state=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){state={}}
+for(const s of SEED){ if(!state[s.id]) state[s.id]=s; }
+function save(){localStorage.setItem(KEY,JSON.stringify(state));progress();}
+function progress(){
+  const cards=document.querySelectorAll('[data-id]');
+  let done=0;
+  cards.forEach(c=>{const on=!!(state[c.dataset.id]&&state[c.dataset.id].verdict);
+    c.classList.toggle('done',on); if(on)done++;});
+  document.getElementById('progress').textContent=
+    done+' / '+cards.length+' judged';
+}
+document.querySelectorAll('[data-id]').forEach(card=>{
+  const id=card.dataset.id;
+  const cur=state[id]||{};
+  card.querySelectorAll('[data-verdict]').forEach(btn=>{
+    btn.setAttribute('aria-pressed', cur.verdict===btn.dataset.verdict?'true':'false');
+    btn.addEventListener('click',()=>{
+      state[id]={...(state[id]||{}),id,verdict:btn.dataset.verdict,
+        date:new Date().toISOString(),source:window.__SOURCE__};
+      card.querySelectorAll('[data-verdict]').forEach(b=>
+        b.setAttribute('aria-pressed', b===btn?'true':'false'));
+      save();
+    });
+  });
+  const note=card.querySelector('[data-note]');
+  if(note){ note.value=cur.note||'';
+    note.addEventListener('input',()=>{
+      state[id]={...(state[id]||{}),id,note:note.value,
+        date:new Date().toISOString(),source:window.__SOURCE__}; save();});}
+  const name=card.querySelector('[data-corrected-name]');
+  if(name){ name.value=(cur.corrected&&cur.corrected.name)||'';
+    name.addEventListener('input',()=>{
+      const prev=state[id]||{id};
+      prev.corrected={...(prev.corrected||{}),name:name.value};
+      if(!name.value) delete prev.corrected.name;
+      prev.date=new Date().toISOString(); prev.source=window.__SOURCE__;
+      state[id]=prev; save();});}
+});
+document.getElementById('export').addEventListener('click',()=>{
+  const doc={kind:'reaction-prosthesis-corrections',version:1,
+    exported_at:new Date().toISOString(),
+    corrections:Object.values(state)};
+  const blob=new Blob([JSON.stringify(doc,null,1)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=window.__EXPORT_NAME__;
+  a.click(); URL.revokeObjectURL(a.href);
+});
+document.getElementById('import').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const doc=JSON.parse(await f.text());
+  for(const c of (doc.corrections||[])){ if(c.id) state[c.id]=c; }
+  save(); location.reload();
+});
+document.getElementById('clear').addEventListener('click',()=>{
+  if(confirm('clear on-device verdicts?')){state={};
+    localStorage.removeItem(KEY); location.reload();}
+});
+save();
+"""
+
+
+def _page(title, intro, sections, storage_key, seed, source, export_name):
+    body = "".join(sections)
+    return (
+        "<!doctype html><meta charset=utf-8>"
+        "<meta name=viewport content='width=device-width,initial-scale=1'>"
+        f"<title>{html.escape(title)}</title><style>{PAGE_CSS}</style>"
+        f"<body><h1>{html.escape(title)}</h1><p>{intro}</p>"
+        "<div class=bar><b id=progress></b>"
+        "<button id=export type=button>export corrections json</button>"
+        "<label>import <input id=import type=file accept='.json'></label>"
+        "<button id=clear type=button>clear on-device</button></div>"
+        + body
+        + "<script>window.__KEY__=" + json.dumps(storage_key)
+        + ";window.__SEED__=" + json.dumps(seed)
+        + ";window.__SOURCE__=" + json.dumps(source)
+        + ";window.__EXPORT_NAME__=" + json.dumps(export_name)
+        + ";</script><script>" + CAPTURE_JS + "</script></body>"
+    )
+
+
+def _verdict_buttons(verdicts):
+    return ('<div class=verdicts>' + "".join(
+        f'<button type=button data-verdict="{v}" aria-pressed=false>{v}</button>'
+        for v in verdicts) + "</div>")
+
+
+def ratify_sample(classified, sample_n=60, seed=20261222):
+    """Same deterministic sample as slice 3: random 60 + lowest-conf."""
+    canonicals = [a for a in classified if a.get("is_canonical")
+                  and a.get("confidence") is not None]
+    rng = random.Random(seed)
+    sample = rng.sample(canonicals, min(sample_n, len(canonicals)))
+    sample_ids = {a["id"] for a in sample}
+    low = [a for a in canonicals if a["confidence"] < 0.5
+           and a["id"] not in sample_ids]
+    lowest = []
+    if not low:
+        lowest = [a for a in sorted(canonicals,
+                                    key=lambda a: a["confidence"])
+                  if a["id"] not in sample_ids][:60]
+    return sample, low, lowest
+
+
+def write_ratify_page(collection):
+    collection = Path(collection)
+    catalog = load_json(collection / "classified-catalog.json", {})
+    classified = catalog.get("archetypes", [])
+    sample, low, lowest = ratify_sample(classified)
+
+    def card(a):
+        labels = " · ".join([
+            a.get("kind", "?"), "/".join(a.get("functions") or []),
+            a.get("register", ""), a.get("target", ""),
+            f"intensity {a.get('intensity')}",
+            f"conf {a['confidence']:.2f}"])
+        kw = ", ".join(a.get("keywords") or [])
+        vt = a.get("visible_text") or ""
+        arch = a.get("archetype") or {}
+        arch_line = (f"<br><small>archetype: {html.escape(arch.get('name',''))}"
+                     f" (family of {arch.get('size','?')})</small>"
+                     if arch.get("name") else "")
+        return (
+            f'<figure data-id="{html.escape(a["id"])}">'
+            f'<img src="{html.escape(a["thumbnail"])}" loading=lazy alt="">'
+            f'<figcaption><b>{html.escape(a.get("name",""))}</b><br>'
+            f'{html.escape(labels)}<br><small>{html.escape(kw)}'
+            + (f'<br>text: {html.escape(vt)}' if vt else "")
+            + "</small>" + arch_line
+            + _verdict_buttons(VERDICTS)
+            + '<input type=text data-corrected-name '
+              'placeholder="corrected name (optional)" '
+              'aria-label="corrected name">'
+            + '<input type=text data-note placeholder="note (optional)" '
+              'aria-label="note">'
+            + "</figcaption></figure>"
+        )
+
+    def section(title, items):
+        if not items:
+            return ""
+        return (f"<h2>{html.escape(title)} ({len(items)})</h2>"
+                '<div class=grid>' + "\n".join(card(a) for a in items)
+                + "</div>")
+
+    page = _page(
+        "classification ratification",
+        "machine-suggested labels, nothing ratified yet. tap a verdict "
+        "per item; verdicts save on this device as you go. export the "
+        "corrections json when done and hand it back — "
+        "<code>tools/corrections apply</code> merges it, suggested "
+        "labels preserved.",
+        [section("random sample", sample),
+         section("low confidence (<0.5)", low),
+         section("lowest confidence (least sure)", lowest)],
+        "rp-ratify-v1", seed_corrections(collection),
+        "oz-ratify", "corrections.json")
+    (collection / "ratify.html").write_text(page)
+    return {"sample": len(sample), "low": len(low), "lowest": len(lowest)}
+
+
+def write_groups_page(collection, largest_n=40, sample_n=40,
+                      seed=20261222):
+    collection = Path(collection)
+    arch = load_json(collection / "archetypes.json", {})
+    families = [f for f in arch.get("archetypes", []) if f.get("size", 1) > 1]
+    families.sort(key=lambda f: -f["size"])
+    largest = families[:largest_n]
+    rest = families[largest_n:]
+    rng = random.Random(seed)
+    sample = rng.sample(rest, min(sample_n, len(rest))) if rest else []
+    catalog = load_json(collection / "classified-catalog.json", {})
+    by_id = {a["id"]: a for a in catalog.get("archetypes", [])}
+
+    def card(fam):
+        thumbs = []
+        for mid in fam.get("member_ids", [])[:12]:
+            a = by_id.get(mid)
+            if a:
+                thumbs.append(
+                    f'<img src="{html.escape(a["thumbnail"])}" loading=lazy '
+                    f'alt="" title="{html.escape(a.get("name",""))}">')
+        more = (f"<small>+{fam['size'] - 12} more</small>"
+                if fam["size"] > 12 else "")
+        return (
+            f'<figure data-id="{html.escape(fam["id"])}">'
+            f'<div class=strip>{"".join(thumbs)}</div>{more}'
+            f'<figcaption><b>{html.escape(fam.get("name",""))}</b><br>'
+            f'<small>family of {fam["size"]} · '
+            f'confidence {fam.get("confidence")}</small>'
+            + _verdict_buttons(GROUP_VERDICTS)
+            + '<input type=text data-note placeholder="note (optional)" '
+              'aria-label="note">'
+            + "</figcaption></figure>"
+        )
+
+    def section(title, items):
+        if not items:
+            return ""
+        return (f"<h2>{html.escape(title)} ({len(items)})</h2>"
+                '<div class=grid>' + "\n".join(card(f) for f in items)
+                + "</div>")
+
+    page = _page(
+        "archetype families",
+        "instances grouped by archetype family — same base/format, "
+        "different overlay text. tap <b>group-right</b> if every image "
+        "in the strip is the same meme, <b>split</b> if strangers "
+        "moved in, <b>merge-note</b> if this family should join "
+        "another (say which in the note). saves on-device; export "
+        "when done.",
+        [section("largest families", largest),
+         section("sampled families", sample)],
+        "rp-groups-v1", [], "oz-groups", "group-corrections.json")
+    (collection / "groups.html").write_text(page)
+    return {"largest": len(largest), "sample": len(sample),
+            "multi_families": len(families)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("ratify-page", "groups-page", "apply"):
+        p = sub.add_parser(name)
+        p.add_argument("--collection", required=True)
+        if name == "apply":
+            p.add_argument("--file", required=True)
+    args = ap.parse_args()
+    collection = Path(args.collection).expanduser()
+    if args.cmd == "ratify-page":
+        print(json.dumps(write_ratify_page(collection)))
+    elif args.cmd == "groups-page":
+        print(json.dumps(write_groups_page(collection)))
+    elif args.cmd == "apply":
+        doc = load_json(Path(args.file).expanduser(), {})
+        corrections = doc.get("corrections", [])
+        apply_corrections(collection, corrections)
+
+
+if __name__ == "__main__":
+    main()
