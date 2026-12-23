@@ -230,6 +230,22 @@
       (family && family.name) || null;
     var desc = raw.description && typeof raw.description === "object"
       ? raw.description : null;
+    // wide template family (oz dec 23): normalized slot geometry
+    // becomes real text slots for arbitrary text.
+    var template = raw.template && typeof raw.template === "object"
+      ? raw.template : null;
+    var slots = raw.slots || [];
+    if (template && Array.isArray(template.slots) &&
+        template.slots.length &&
+        (slots.length <= 1)) {
+      var tw = raw.w || 800, th = raw.h || 800;
+      slots = template.slots.map(function (s, i) {
+        return { role: s.role, label: s.label || s.role,
+                 x: Math.round(s.x * tw), y: Math.round(s.y * th),
+                 w: Math.round(s.w * tw), h: Math.round(s.h * th),
+                 size: 50, default: i === 0 ? "{text}" : "" };
+      });
+    }
     return {
       id: id,
       name: name ? String(name) : null,
@@ -241,7 +257,9 @@
       keywords: pick("keywords") || [],
       situations: pick("situations") || raw.situations || [],
       visible_text: pick("visible_text") || "",
-      slots: raw.slots || [],
+      w: raw.w || null, h: raw.h || null,
+      template: template,
+      slots: slots,
       slotPreset: raw.slotPreset || null,
       panels: raw.panels || null,
       palette: raw.palette || null,
@@ -358,6 +376,11 @@
           s.subtype && s.subtype !== "variant-unknown";
       })[0];
       if (famSub) why.push("subtype: " + famSub.subtype);
+    }
+    if (a.template && /\b(template|caption|macro|fill in|arbitrary text)\b/
+        .test(context)) {
+      score += 3;
+      why.push("template: " + a.template.subtype);
     }
     var charHit = (a.characters || []).filter(function (n) {
       return n && context.indexOf(String(n).toLowerCase()) >= 0;

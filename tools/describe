@@ -538,6 +538,14 @@ def merge(collection, log=print):
     for name, v in registry.items():
         if v.get("parent"):
             children[v["parent"]].append(name)
+    # external-reference enrichment (tools/enrich) survives a
+    # re-merge: carry enriched fields over by family name.
+    prior = {f["family"]: f for f in load_json(
+        collection / "families.json", {}).get("families", [])}
+    enrich_fields = ("canonical_name", "origin", "template_slots",
+                     "variants", "typical_functions",
+                     "typical_registers", "related_families",
+                     "references", "enrichment")
     fams_out = []
     for name, v in sorted(registry.items()):
         entry = {"family": name, "kind": v["kind"],
@@ -555,7 +563,15 @@ def merge(collection, log=print):
                 rollup.update(registry[c]["members"])
             entry["children"] = sorted(children[name])
             entry["rollup_size"] = len(rollup)
+        old = prior.get(name) or {}
+        for field in enrich_fields:
+            if old.get(field) is not None:
+                entry[field] = old[field]
         fams_out.append(entry)
+    # derived wide template family (tools/enrich) is not in the
+    # taxonomy registry; carry it through a re-merge untouched.
+    if prior.get("template") and "template" not in registry:
+        fams_out.append(prior["template"])
     (collection / "families.json").write_text(json.dumps(
         {"generated_at": datetime.now(timezone.utc).isoformat(),
          "families": fams_out}, indent=1))
@@ -973,6 +989,25 @@ def digest(collection, log=print):
         lines.append(f"- {a} -> {v['canonical']} [{v['kind']}]")
     for n, v in sorted(alias_doc.get("parents", {}).items()):
         lines.append(f"- {n} -{v.get('relation')}-> {v['parent']}")
+    enrich = load_json(
+        collection / "family-enrichment-report.json", {})
+    if enrich:
+        lines += ["", "## external-reference enrichment",
+                  f"families enriched: "
+                  f"{enrich.get('families_enriched', 0)}; members "
+                  f"matched to a known subtype: "
+                  f"{enrich.get('members_matched_to_subtype', 0)}/"
+                  f"{enrich.get('members_in_enriched_families', 0)}; "
+                  f"wishlist variants: "
+                  f"{len(enrich.get('wishlist', []))} "
+                  f"(acquisition-wishlist.json)"]
+        for name, cov in sorted(
+                (enrich.get("coverage") or {}).items(),
+                key=lambda kv: -kv[1]["members"]):
+            lines.append(
+                f"- {name}: {cov['matched']}/{cov['members']} "
+                f"matched, {cov['variants_present']}/"
+                f"{cov['variants_known']} known variants present")
     lines += ["", "## pattern proposals (model)"]
     for r in pattern.get("reports", []):
         for f in (r.get("families") or [])[:40]:
@@ -1045,10 +1080,19 @@ def groups_page(collection, log=print):
                 if m in by_id and by_id[m].get("thumbnail"))
             alias_note = (" (aka " + ", ".join(f["aliases"]) + ")"
                           if f.get("aliases") else "")
+            variant_note = ""
+            if f.get("variants"):
+                present = [f'{v["name"]} x{v.get("member_count", 0)}'
+                           for v in f["variants"]
+                           if v.get("member_count")]
+                variant_note = ('<p class="variants">variants: ' +
+                                ", ".join(present or ["none matched"]) +
+                                "</p>")
             cards.append(
                 f'<section class="fam" data-family="{f["family"]}" '
                 f'data-kind="{kind}"><h3>{f["family"]}{alias_note} '
-                f'<span>x{f["size"]}</span></h3><div class="strip">'
+                f'<span>x{f["size"]}</span></h3>{variant_note}'
+                f'<div class="strip">'
                 f'{thumbs}</div><div class="verdicts">'
                 f'<button data-v="right">group right</button>'
                 f'<button data-v="split">split</button>'

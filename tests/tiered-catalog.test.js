@@ -161,4 +161,36 @@ check("semantic scores apply when present, absent degrades clean", () => {
   assert.ok(sem[0].why.some((w) => w.indexOf("semantic") === 0));
 });
 
+check("subtypes: context hit scores and surfaces in why", () => {
+  const entries = core.normalizeCatalog([
+    { id: "1", families: [{ family: "doge", kind: "character" }],
+      subtypes: [{ family: "doge", subtype: "buff doge",
+                   confidence: 0.85 }] },
+    { id: "2", keywords: ["doge"] }], "collection");
+  assert.strictEqual(entries[0].subtypes[0].subtype, "buff doge");
+  const ranked = core.rankCandidates(entries,
+    { context: "buff doge energy" }, {});
+  assert.strictEqual(ranked[0].archetype.id, "1");
+  assert.ok(ranked[0].why.some((w) => w.indexOf("subtype:") === 0));
+  const famOnly = core.rankCandidates(entries,
+    { context: "doge" }, {});
+  assert.ok(famOnly[0].why.some((w) => w === "subtype: buff doge"));
+});
+
+check("template family: slot geometry + template intent scoring", () => {
+  const entries = core.normalizeCatalog([
+    { id: "1", w: 1000, h: 500, slots: [{ role: "free" }],
+      template: { subtype: "classic-caption-macro", confidence: 0.9,
+        slots: [{ role: "top-text", x: 0.05, y: 0.02, w: 0.9, h: 0.18 },
+                { role: "bottom-text", x: 0.05, y: 0.8, w: 0.9, h: 0.18 }] } },
+    { id: "2", keywords: ["template"] }], "collection");
+  assert.strictEqual(entries[0].slots.length, 2);
+  assert.strictEqual(entries[0].slots[0].x, 50);
+  assert.strictEqual(entries[0].slots[1].y, 400);
+  const ranked = core.rankCandidates(entries,
+    { context: "give me a template" }, {});
+  assert.strictEqual(ranked[0].archetype.id, "1");
+  assert.ok(ranked[0].why.some((w) => w.indexOf("template:") === 0));
+});
+
 console.log(passed + " tiered-catalog checks passed");
