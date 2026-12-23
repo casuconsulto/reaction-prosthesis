@@ -144,6 +144,13 @@
     var name = pick("name") || v2.archetype || raw.name || null;
     var family = raw.archetype && typeof raw.archetype === "object"
       ? raw.archetype : null;
+    // description-first tiers (oz dec 22): detailed description +
+    // multi-membership families derived from it; all optional.
+    var families = Array.isArray(raw.families) ? raw.families : [];
+    var primaryFamily = raw.primary_family ||
+      (family && family.name) || null;
+    var desc = raw.description && typeof raw.description === "object"
+      ? raw.description : null;
     return {
       id: id,
       name: name ? String(name) : null,
@@ -161,6 +168,10 @@
       imageHref: raw.imageHref || raw.image || null,
       thumbnail: raw.thumbnail || null,
       archetypeFamily: family,
+      families: families,
+      primaryFamily: primaryFamily,
+      description: desc ? (desc.description || null) : null,
+      characters: desc && desc.characters ? desc.characters : [],
       ratified: !!cls.ratified,
       confidence: present(pick("confidence")) ? pick("confidence") : null,
       source: source || raw.source || "catalog",
@@ -211,7 +222,8 @@
     var seen = {}, first = [], rest = [];
     ranked.forEach(function (r) {
       var fam = r.archetype.archetypeFamily;
-      var key = fam ? (fam.id || fam.name) : null;
+      var key = r.archetype.primaryFamily ||
+        (fam ? (fam.id || fam.name) : null);
       if (key && seen[key]) { rest.push(r); return; }
       if (key) seen[key] = true;
       first.push(r);
@@ -235,9 +247,23 @@
       score += hits.length * 2;
       why.push("keywords: " + hits.join(", "));
     }
-    if (a.archetypeFamily && a.archetypeFamily.name &&
-        context.indexOf(a.archetypeFamily.name.toLowerCase()) >= 0) {
-      score += 3; why.push("archetype: " + a.archetypeFamily.name);
+    var famNames = (a.families || []).map(function (f) {
+      return typeof f === "string" ? f : f.family;
+    }).filter(Boolean);
+    if (a.archetypeFamily && a.archetypeFamily.name) {
+      famNames.push(a.archetypeFamily.name);
+    }
+    var famHit = famNames.filter(function (n) {
+      return context.indexOf(String(n).toLowerCase()) >= 0;
+    })[0];
+    if (famHit) {
+      score += 3; why.push("family: " + famHit);
+    }
+    var charHit = (a.characters || []).filter(function (n) {
+      return n && context.indexOf(String(n).toLowerCase()) >= 0;
+    })[0];
+    if (charHit) {
+      score += 3; why.push("character: " + charHit);
     }
     if (a.visible_text &&
         context.indexOf(String(a.visible_text).toLowerCase()) >= 0 &&
