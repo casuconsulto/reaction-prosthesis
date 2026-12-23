@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""contextual retrieval labels + embedding index (oz dec 23 2026).
+
+"now things just need to be labeled in such a way that it can
+easily be pulled out contextually for the thing."
+
+descriptions are the rich source; v1 montage labels were partly
+wrong. this tool derives retrieval labels from description text
+only (no new vision pass): function/register/target/intensity,
+situational tags (when you'd send it), keywords. then an embedding
+index over description+labels for semantic context matching.
+
+subcommands:
+  label   batch text extraction over descriptions, resumable
+          per image into collection/labels/<id>.json
+  merge   labels -> classification.derived overlay on catalog
+          (precedence corrected > derived > v2 > v1, in core.js)
+  embed   embedding index collection/embeddings.json, incremental
+          by text hash, model/dims/task stamped (no silent mixing)
+  query   context text -> nearest images, reranked by label match
+  eval    top-3 for a prompt file, new retrieval vs old heuristic
+
+keys from the gemini pool file, memory only, never logged.
+embedding route: gemini-embedding-001 direct pool (harness embed
+is the same provider; nvidia embed gate still off dec 23).
+"""
+import argparse
+import collections
+import hashlib
+import json
+import math
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+# reuse describe's pool + loaders without importing its cli
+import importlib.util
+from importlib.machinery import SourceFileLoader
+_loader = SourceFileLoader(
+    "describe", str(Path(__file__).parent / "describe"))
+_spec = importlib.util.spec_from_loader("describe", _loader)
+describe = importlib.util.module_from_spec(_spec)
+_loader.exec_module(describe)
+
+FUNCTIONS = ["agree", "mock", "deflect", "escalate", "concede",
+             "callout", "self-own", "celebrate", "cope", "disbelief",
+             "approval", "disgust", "confusion", "threat", "affection",
+             "dismissal", "panic", "calm"]
+REGISTERS = ["wholesome", "deadpan", "unhinged", "in-group",
+             "crude", "absurd"]
+TARGETS = ["self", "them", "situation", "nobody"]
+EMBED_MODEL = "gemini-embedding-001"
+EMBED_DIMS = 256
+
+LABEL_PROMPT = """You label reaction images for contextual retrieval:
+given a detailed description of each image, say what conversational
+move sending it makes, and when someone would send it. Judge from
+the description + visible text + characters only.
+
+functions (pick 1-3, strongest first): %s
+register (pick 1): %s
+target (pick 1): %s
+intensity: 1 (mild) to 5 (nuclear)
+situations: 3-5 kebab-case tags for the moment you'd send it,
+  e.g. someone-lying, awkward-silence, victory-lap, caught-in-4k,
+  bad-take, plans-cancelled, exam-failed, compliment-received,
+  argument-won, argument-lost, waiting-forever, tech-broken,
+  money-gone, food-arrived, sleep-deprived, monday-morning,
+  group-chat-chaos, hot-take, unpopular-opinion, told-you-so,
+  i-was-wrong, please-stop, tell-me-more, no-words, big-news,
+  small-win, disaster-averted, disaster-confirmed, flirting,
+  rejection, ghosted, overthinking, procrastinating, deadline-panic,
+  boss-said-what, meeting-could-be-email, code-works, code-broke,
+  game-lost, game-won, team-carried, team-threw, weather-ruined-it,
+  traffic-hell, sick-day, hangover, party-time, cozy-night,
+  existential-dread, shower-thought, nostalgia-hit, cringe-moment,
+  wholesome-moment, sus-behavior, plot-twist, spoiler-alert.
+  Invent a new kebab tag only if none fit.
+keywords: 4-8 lowercase retrieval words/phrases a person might
+  type when looking for this image.
+confidence: 0.0-1.0, honest.
+
+Answer ONLY a JSON object, no markdown fence:
+{"<id>":{"functions":[...],"register":"...","target":"...",
+"intensity":3,"situations":[...],"keywords":[...],
+"confidence":0.8}, ...}
+""" % (", ".join(FUNCTIONS), ", ".join(REGISTERS), ", ".join(TARGETS))
+
+
+def load_json(path, default=None):
+    return describe.load_json(path, default)
+
+
+def families_by_id(collection):
+    fams = load_json(Path(collection) / "families.json", {})
+    out = collections.defaultdict(list)
+    for f in fams.get("families", []):
+        if f.get("role") == "property":
+            continue
+        for m in f.get("members", []):
+            out[m].append(f["family"])
+    return out
+
+
+def clean_label(obj):
+    if not isinstance(obj, dict):
+        return None
+    fns = [f for f in (obj.get("functions") or []) if f in FUNCTIONS][:3]
+    if not fns:
+        return None
+    reg = obj.get("register") if obj.get("register") in REGISTERS \
+        else "deadpan"
+    tgt = obj.get("target") if obj.get("target") in TARGETS \
+        else "situation"
+    try:
+        inten = max(1, min(5, int(obj.get("intensity", 3))))
+    except Exception:
+        inten = 3
+    def kebab(s):
+        return re.sub(r"[^a-z0-9]+", "-",
+                      str(s).lower()).strip("-")
+    sits = []
+    for s in obj.get("situations") or []:
+        k = kebab(s)
+        if k and k not in sits:
+            sits.append(k)
+    kws = []
+    for k in obj.get("keywords") or []:
+        k = str(k).lower().strip()
+        if k and k not in kws:
+            kws.append(k)
+    try:
+        conf = round(max(0.0, min(1.0, float(
+            obj.get("confidence", 0.7)))), 2)
+    except Exception:
+        conf = 0.7
+    return {"functions": fns, "register": reg, "target": tgt,
+            "intensity": inten, "situations": sits[:5],
+            "keywords": kws[:8], "confidence": conf}
+
+
+def label_pass(collection, model="gemini-3.1-flash-lite", batch=30,
+               limit=None, log=print):
+    collection = Path(collection)
+    descs = describe.load_descriptions(collection)
+    fams = families_by_id(collection)
+    out = collection / "labels"
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [i for i in sorted(descs)
+            if not (out / f"{i}.json").exists()]
+    if limit:
+        todo = todo[:limit]
+    pool = describe.KeyPool(min_interval=4.0)
+    log(f"label: {len(descs)} descriptions, {len(todo)} to do, "
+        f"batch {batch}, {len(pool)} keys", flush=True)
+    chunks = [todo[i:i + batch] for i in range(0, len(todo), batch)]
+    done = [0]
+    lock = threading.Lock()
+
+    def work(args):
+        slot, chunk = args
+        items = []
+        for i in chunk:
+            d = descs[i]
+            items.append(
+                f"ID {i}\n{d['description'][:900]}\n"
+                f"visible_text: {d.get('visible_text','')[:200]}\n"
+                f"characters: {', '.join(d.get('characters') or [])}\n"
+                f"register_hint: {d.get('register','')}\n"
+                f"families: {', '.join(fams.get(i, [])[:6])}")
+        prompt = LABEL_PROMPT + "\n\nIMAGES:\n" + "\n\n".join(items)
+        models = [model] + [m for m in describe.MODELS_FALLBACK
+                            if m != model]
+        last = None
+        for attempt in range(len(pool) * 2):
+            use = models[min(attempt // len(pool), len(models) - 1)]
+            try:
+                text, _ = pool.call(
+                    (slot + attempt) % len(pool), use,
+                    [{"text": prompt}], max_tokens=8000)
+                obj = describe.parse_json_obj(text) or {}
+                got = 0
+                for i in chunk:
+                    lab = clean_label(obj.get(i))
+                    if not lab:
+                        continue
+                    rec = {"id": i, **lab,
+                           "provenance": {
+                               "model": use,
+                               "provider": "gemini-pool",
+                               "via": "description-labels",
+                               "date": datetime.now(
+                                   timezone.utc).isoformat()}}
+                    tmp = out / f"{i}.tmp"
+                    tmp.write_text(json.dumps(rec, indent=1))
+                    tmp.replace(out / f"{i}.json")
+                    got += 1
+                with lock:
+                    done[0] += got
+                    log(f"label {done[0]}/{len(todo)} "
+                        f"(batch got {got}/{len(chunk)})",
+                        flush=True)
+                return got
+            except Exception as e:
+                last = e
+                time.sleep(8)
+        log(f"label batch FAIL {chunk[0]}: {str(last)[:140]}",
+            flush=True)
+        return 0
+
+    with ThreadPoolExecutor(max_workers=len(pool)) as ex:
+        list(ex.map(work, [(i % len(pool), c)
+                           for i, c in enumerate(chunks)]))
+    have = len(list(out.glob("*.json")))
+    log(f"label done: {have}/{len(descs)} labeled")
+    return have
+
+
+def load_labels(collection):
+    out = Path(collection) / "labels"
+    labels = {}
+    if out.exists():
+        for p in out.glob("*.json"):
+            try:
+                d = json.loads(p.read_text())
+                labels[d["id"]] = d
+            except Exception:
+                pass
+    return labels
+
+
+def merge(collection, log=print):
+    """labels -> classification.derived overlay; variants inherit."""
+    collection = Path(collection)
+    labels = load_labels(collection)
+    for name in ("classified-catalog.json", "catalog-stubs.json"):
+        path = collection / name
+        catalog = load_json(path, None)
+        if not isinstance(catalog, dict):
+            continue
+        entries = catalog.get("archetypes", [])
+        by_cluster = {a["cluster"]: a["id"] for a in entries
+                      if a.get("is_canonical")}
+        n = 0
+        for a in entries:
+            canon = a["id"] if a.get("is_canonical") else \
+                by_cluster.get(a.get("cluster"))
+            lab = labels.get(canon) if canon else None
+            if not lab:
+                continue
+            cls = a.setdefault("classification", {})
+            cls["derived"] = {
+                "suggested": {k: lab[k] for k in
+                              ("functions", "register", "target",
+                               "intensity", "situations",
+                               "keywords", "confidence")},
+                "provenance": lab.get("provenance", {}),
+                "ratified": False}
+            a["situations"] = lab["situations"]
+            n += 1
+        path.write_text(json.dumps(catalog, indent=1))
+        log(f"merge {name}: derived labels on {n} entries")
+    return len(labels)
+
+
+# ---------- embeddings ----------
+
+def embed_text(desc, label, fams):
+    parts = [desc.get("description", ""),
+             "visible text: " + desc.get("visible_text", ""),
+             "characters: " + ", ".join(desc.get("characters") or []),
+             "families: " + ", ".join(fams[:8])]
+    if label:
+        parts.append("functions: " + ", ".join(label["functions"]))
+        parts.append("situations: " + ", ".join(
+            s.replace("-", " ") for s in label["situations"]))
+        parts.append("keywords: " + ", ".join(label["keywords"]))
+        parts.append(f"register {label['register']} "
+                     f"target {label['target']} "
+                     f"intensity {label['intensity']}")
+    return "\n".join(p for p in parts if p.strip())
+
+
+class EmbedPool:
+    def __init__(self):
+        self.pool = describe.KeyPool(min_interval=1.0)
+        self.slot = 0
+        self.lock = threading.Lock()
+
+    def _key(self):
+        with self.lock:
+            k = self.pool.keys[self.slot % len(self.pool)]
+            self.slot += 1
+            return k
+
+    def embed(self, texts, task):
+        """batchEmbedContents, 25 per call, key rotation on 429."""
+        out = []
+        for start in range(0, len(texts), 25):
+            chunk = texts[start:start + 25]
+            body = {"requests": [
+                {"model": f"models/{EMBED_MODEL}",
+                 "content": {"parts": [{"text": t}]},
+                 "taskType": task,
+                 "outputDimensionality": EMBED_DIMS}
+                for t in chunk]}
+            last = None
+            for attempt in range(len(self.pool) * 2):
+                req = urllib.request.Request(
+                    "https://generativelanguage.googleapis.com"
+                    f"/v1beta/models/{EMBED_MODEL}"
+                    f":batchEmbedContents?key={self._key()}",
+                    data=json.dumps(body).encode(),
+                    headers={"Content-Type": "application/json"})
+                try:
+                    with urllib.request.urlopen(req, timeout=120) as r:
+                        data = json.load(r)
+                    out.extend(e["values"]
+                               for e in data["embeddings"])
+                    last = None
+                    break
+                except urllib.error.HTTPError as e:
+                    last = f"http {e.code}"
+                    time.sleep(20 if e.code == 429 else 5)
+                except Exception as e:
+                    last = str(e)[:120]
+                    time.sleep(5)
+            if last:
+                raise RuntimeError(f"embed failed: {last}")
+        return out
+
+
+def embed_pass(collection, log=print):
+    collection = Path(collection)
+    descs = describe.load_descriptions(collection)
+    labels = load_labels(collection)
+    fams = families_by_id(collection)
+    index_path = collection / "embeddings.json"
+    index = load_json(index_path, None) or {}
+    meta = index.get("meta", {})
+    if meta and (meta.get("model") != EMBED_MODEL or
+                 meta.get("dims") != EMBED_DIMS):
+        log("embed: index space changed, rebuilding from scratch")
+        index = {}
+    vectors = index.get("vectors", {})
+    hashes = index.get("text_hashes", {})
+    todo, texts = [], []
+    for i in sorted(descs):
+        t = embed_text(descs[i], labels.get(i), fams.get(i, []))
+        h = hashlib.sha256(t.encode()).hexdigest()[:16]
+        if hashes.get(i) != h or i not in vectors:
+            todo.append((i, h))
+            texts.append(t)
+    log(f"embed: {len(descs)} descriptions, {len(todo)} to embed, "
+        f"{len(vectors)} already indexed", flush=True)
+    if todo:
+        pool = EmbedPool()
+        got = []
+        for start in range(0, len(texts), 250):
+            got.extend(pool.embed(
+                texts[start:start + 250], "RETRIEVAL_DOCUMENT"))
+            log(f"embed {min(start + 250, len(texts))}/{len(texts)}",
+                flush=True)
+        for (i, h), v in zip(todo, got):
+            vectors[i] = [round(x, 5) for x in v]
+            hashes[i] = h
+    index = {"meta": {"model": EMBED_MODEL, "dims": EMBED_DIMS,
+                      "task_document": "RETRIEVAL_DOCUMENT",
+                      "task_query": "RETRIEVAL_QUERY",
+                      "provider": "gemini-pool",
+                      "generated_at": datetime.now(
+                          timezone.utc).isoformat(),
+                      "count": len(vectors)},
+             "text_hashes": hashes, "vectors": vectors}
+    index_path.write_text(json.dumps(index))
+    log(f"embed done: {len(vectors)} vectors, "
+        f"{index_path.stat().st_size // 1024} KiB")
+    return index
+
+
+def cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a)) or 1
+    nb = math.sqrt(sum(y * y for y in b)) or 1
+    return dot / (na * nb)
+
+
+STOP = set("the a an and or of to in is it i you he she we they "
+           "my your his her our their this that with for on at "
+           "me him them us be was are were just so but if then "
+           "when what how why who".split())
+
+
+def tokens(text):
+    return [t for t in re.findall(r"[a-z0-9']+", text.lower())
+            if t not in STOP and len(t) > 2]
+
+
+def retrieve(collection, context, k=10, pool=None, index=None,
+             labels=None):
+    collection = Path(collection)
+    index = index or load_json(collection / "embeddings.json")
+    labels = labels if labels is not None else load_labels(collection)
+    pool = pool or EmbedPool()
+    q = pool.embed([context], "RETRIEVAL_QUERY")[0]
+    ctx = set(tokens(context))
+    scored = []
+    for i, v in index["vectors"].items():
+        sim = cosine(q, v)
+        lab = labels.get(i) or {}
+        why = [f"semantic {sim:.2f}"]
+        bonus = 0.0
+        sit_hit = [s for s in lab.get("situations", [])
+                   if set(s.split("-")) & ctx]
+        if sit_hit:
+            bonus += 0.04 * len(sit_hit)
+            why.append("situation: " + ", ".join(sit_hit))
+        kw_hit = [w for w in lab.get("keywords", [])
+                  if set(tokens(w)) & ctx]
+        if kw_hit:
+            bonus += 0.03 * len(kw_hit)
+            why.append("keywords: " + ", ".join(kw_hit))
+        if lab.get("functions"):
+            why.append("function: " + "/".join(lab["functions"]))
+        scored.append({"id": i, "score": round(sim + bonus, 4),
+                       "semantic": round(sim, 4), "why": why})
+    scored.sort(key=lambda r: -r["score"])
+    return scored[:k]
+
+
+def baseline(collection, context, k=3):
+    """old heuristic, context only: v1/v2 keywords + family +
+    character substring hits, as core.js scored before labels."""
+    catalog = load_json(Path(collection) /
+                        "classified-catalog.json", {})
+    ctx = " " + context.lower() + " "
+    scored = []
+    for a in catalog.get("archetypes", []):
+        if not a.get("is_canonical"):
+            continue
+        cls = a.get("classification", {})
+        v2 = (cls.get("v2", {}).get("suggested") or {})
+        kws = v2.get("keywords") or a.get("keywords") or []
+        score = 2 * sum(1 for kw in kws
+                        if kw.lower() in ctx)
+        fams = [f["family"] for f in a.get("families", [])]
+        if any(f.lower() in ctx for f in fams):
+            score += 3
+        if v2.get("character") and \
+                v2["character"].lower() in ctx:
+            score += 3
+        scored.append({"id": a["id"], "score": score})
+    scored.sort(key=lambda r: (-r["score"], r["id"]))
+    return scored[:k]
+
+
+def eval_pass(collection, prompts_path, out_path, log=print):
+    collection = Path(collection)
+    prompts = [l.strip() for l in
+               Path(prompts_path).read_text().splitlines()
+               if l.strip() and not l.startswith("#")]
+    index = load_json(collection / "embeddings.json")
+    labels = load_labels(collection)
+    descs = describe.load_descriptions(collection)
+    catalog = load_json(collection / "classified-catalog.json", {})
+    names = {a["id"]: a.get("name") for a in
+             catalog.get("archetypes", [])}
+    pool = EmbedPool()
+    rows = []
+    for p in prompts:
+        new = retrieve(collection, p, k=3, pool=pool, index=index,
+                       labels=labels)
+        old = baseline(collection, p, k=3)
+        def enrich(rs):
+            return [{**r, "name": names.get(r["id"]),
+                     "description": (descs.get(r["id"], {})
+                                     .get("description", "")[:300]),
+                     "situations": (labels.get(r["id"], {})
+                                    .get("situations", []))}
+                    for r in rs]
+        rows.append({"prompt": p, "new": enrich(new),
+                     "baseline": enrich(old)})
+        log(f"eval: {p[:60]}")
+    Path(out_path).write_text(json.dumps(rows, indent=1))
+    log(f"eval wrote {len(rows)} prompts -> {out_path}")
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("label", "merge", "embed", "query", "eval"):
+        p = sub.add_parser(name)
+        p.add_argument("--collection", required=True)
+        if name == "label":
+            p.add_argument("--model",
+                           default="gemini-3.1-flash-lite")
+            p.add_argument("--batch", type=int, default=30)
+            p.add_argument("--limit", type=int)
+        if name == "query":
+            p.add_argument("context")
+            p.add_argument("-k", type=int, default=10)
+        if name == "eval":
+            p.add_argument("--prompts", required=True)
+            p.add_argument("--out", required=True)
+    args = ap.parse_args()
+    if args.cmd == "label":
+        label_pass(args.collection, model=args.model,
+                   batch=args.batch, limit=args.limit)
+    elif args.cmd == "merge":
+        merge(args.collection)
+    elif args.cmd == "embed":
+        embed_pass(args.collection)
+    elif args.cmd == "query":
+        descs = describe.load_descriptions(args.collection)
+        for r in retrieve(args.collection, args.context, k=args.k):
+            d = descs.get(r["id"], {})
+            print(f"{r['score']:.3f} {r['id']} "
+                  f"{'; '.join(r['why'])}")
+            print(f"   {d.get('description','')[:160]}")
+    elif args.cmd == "eval":
+        eval_pass(args.collection, args.prompts, args.out)
+
+
+if __name__ == "__main__":
+    main()
