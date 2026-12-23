@@ -105,6 +105,19 @@ without touching images again; primary family still dedupes
 candidates. `descriptions-digest.md` in the collection dir is the
 human-readable corpus summary.
 
+derive runs synonym resolution: accent-folded normalization plus a
+curated alias map (ricky variants -> ricky, son goku -> goku,
+pok mon -> pokemon, xkcd reclassified character -> format), each
+merge provenance-labeled with aliases retained searchable in
+`family-aliases.json`. hierarchy is not merging: dragon ball z /
+super stay their own families under dragon ball, doge stays
+distinct from shiba inu (parent relations + rollup counts in
+`families.json`). generic look kinds (aesthetic, composition, era,
+register) are marked `role: property`, not deleted. token-subset
+pairs that might be synonyms but aren't obviously so land in
+`synonym-ambiguities.json` for human ratification instead of being
+silently merged.
+
 ## run
 
 any static server over this directory:

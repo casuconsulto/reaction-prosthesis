@@ -33,6 +33,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -326,9 +327,120 @@ def load_descriptions(collection):
 
 
 def normalize_family(name):
-    n = re.sub(r"[^a-z0-9 ]+", " ", (name or "").lower())
+    # accent-fold first: pokemon with an accent must not become
+    # "pok mon" (the dec 23 fragmentation bug).
+    n = unicodedata.normalize("NFKD", name or "")
+    n = "".join(c for c in n if not unicodedata.combining(c))
+    n = re.sub(r"[^a-z0-9 ]+", " ", n.lower())
     n = re.sub(r"\s+", " ", n).strip()
     return re.sub(r"^(the|a|an) ", "", n)
+
+
+# ---- synonym resolution (oz dec 23: run it) ----
+# deterministic normalization + curated aliases, provenance per merge.
+# alias -> (canonical, kind-or-None, parent-or-None, relation)
+# parent = hierarchy, NOT a merge: dragon ball z stays its own
+# family under dragon ball; doge stays distinct from shiba inu.
+CURATED_ALIASES = {
+    "ricky trailer park boys": ("ricky", "character", None, "alias"),
+    "ricky from trailer park boys": ("ricky", "character", None, "alias"),
+    "ricky robb wells": ("ricky", "character", None, "alias"),
+    "son goku": ("goku", "character", None, "alias"),
+    "goku black": ("goku black", "character", "goku", "distinct-form"),
+    "doge kabosu": ("doge", "character", None, "alias"),
+    "doge": ("doge", "character", "shiba inu", "meme-of"),
+    "shiba inu dog": ("shiba inu", "character", None, "alias"),
+    "pok mon": ("pokemon", "source", None, "alias"),
+    "pokemon go": ("pokemon go", "source", "pokemon", "series-of"),
+    "pok mon sword and shield": ("pokemon sword and shield",
+                                 "source", "pokemon", "series-of"),
+    "dragon ball z": ("dragon ball z", "source", "dragon ball",
+                      "series-of"),
+    "dragon ball super": ("dragon ball super", "source",
+                          "dragon ball", "series-of"),
+    "dragon ball fighterz": ("dragon ball fighterz", "source",
+                             "dragon ball", "series-of"),
+    "michael stevens": ("michael stevens", "character", "vsauce",
+                        "host-of"),
+    "jpeg compression artifacts": ("jpeg artifacts", "aesthetic",
+                                   None, "alias"),
+    "digital compression artifacts": ("compression artifacts",
+                                      "aesthetic", None, "alias"),
+    "pixelation": ("pixelated", "aesthetic", None, "alias"),
+    "2d digital animation": ("2d animation", "aesthetic", None,
+                             "alias"),
+    "2d digital anime": ("2d anime", "aesthetic", None, "alias"),
+    "dante devil may cry": ("dante", "character", None, "alias"),
+    "dante devil may cry series": ("dante", "character", None,
+                                   "alias"),
+    "vergil devil may cry series": ("vergil", "character", None,
+                                    "alias"),
+    "nero devil may cry": ("nero", "character", None, "alias"),
+}
+# generic look/property kinds: role=property, not family. marked,
+# never deleted (oz dec 23) — filters want them, grouping doesn't.
+PROPERTY_KINDS = {"aesthetic", "composition", "era", "register"}
+PROPERTY_NAMES = {"screenshot", "meme", "photograph", "modern"}
+
+
+def canonical_family(name, kind):
+    """resolve one raw family name -> canonical + provenance.
+
+    returns dict(family, kind, role, parent, relation, alias_of,
+    rule). alias_of is the raw name when a merge happened.
+    """
+    raw = normalize_family(name)
+    family, out_kind, parent, relation = raw, kind, None, None
+    rule = "identity"
+    if raw in CURATED_ALIASES:
+        family, k2, parent, relation = CURATED_ALIASES[raw]
+        out_kind = k2 or kind
+        rule = "curated-alias" if family != raw else "curated-parent"
+    elif raw.startswith("xkcd") and raw != "xkcd cueball":
+        # xkcd is a format/source wearing a character costume.
+        family, out_kind, rule = "xkcd", "format", "reclassify-kind"
+    elif raw == "xkcd cueball":
+        parent, relation, rule = "xkcd", "character-of", \
+            "curated-parent"
+    elif raw.startswith("son goku "):
+        family = "goku " + raw[len("son goku "):]
+        parent, relation, rule = "goku", "form-of", "alias-prefix"
+    elif raw.endswith(" stick figures"):
+        family = raw[:-1]
+        rule = "plural-singular"
+    role = "property" if (out_kind in PROPERTY_KINDS or
+                          family in PROPERTY_NAMES) else "family"
+    return {"family": family, "kind": out_kind, "role": role,
+            "parent": parent, "relation": relation,
+            "alias_of": raw if family != raw else None, "rule": rule}
+
+
+def synonym_ambiguities(registry, limit=40):
+    """token-subset family pairs NOT merged: oz ratification fodder.
+
+    elicit-session candidates; deterministic, largest overlap first.
+    """
+    fams = [{"family": n, "kind": v["kind"],
+             "size": len(v["members"])}
+            for n, v in registry.items()]
+    by_kind = collections.defaultdict(list)
+    for f in fams:
+        by_kind[f["kind"]].append(f)
+    out = []
+    for kind, fs in by_kind.items():
+        for a in fs:
+            ta = set(a["family"].split())
+            for b in fs:
+                if a is b or not ta < set(b["family"].split()):
+                    continue
+                if a["size"] >= 5 and b["size"] >= 5:
+                    out.append({"kind": kind,
+                                "a": a["family"], "a_size": a["size"],
+                                "b": b["family"], "b_size": b["size"],
+                                "question": "merge, parent, or keep "
+                                            "distinct?"})
+    out.sort(key=lambda x: -min(x["a_size"], x["b_size"]))
+    return out[:limit]
 
 
 def taxonomy_pass(collection, model="gemini-3.5-flash-lite", batch=40,
@@ -422,11 +534,28 @@ def merge(collection, log=print):
     for a in entries:
         if a.get("is_canonical"):
             by_cluster[a["cluster"]] = a["id"]
+    children = collections.defaultdict(list)
+    for name, v in registry.items():
+        if v.get("parent"):
+            children[v["parent"]].append(name)
     fams_out = []
     for name, v in sorted(registry.items()):
-        fams_out.append({"family": name, "kind": v["kind"],
-                         "members": v["members"],
-                         "size": len(v["members"])})
+        entry = {"family": name, "kind": v["kind"],
+                 "role": v.get("role", "family"),
+                 "members": v["members"],
+                 "size": len(v["members"])}
+        if v.get("aliases"):
+            entry["aliases"] = sorted(v["aliases"])
+        if v.get("parent"):
+            entry["parent"] = v["parent"]
+            entry["relation"] = v.get("relation")
+        if children.get(name):
+            rollup = set(v["members"])
+            for c in children[name]:
+                rollup.update(registry[c]["members"])
+            entry["children"] = sorted(children[name])
+            entry["rollup_size"] = len(rollup)
+        fams_out.append(entry)
     (collection / "families.json").write_text(json.dumps(
         {"generated_at": datetime.now(timezone.utc).isoformat(),
          "families": fams_out}, indent=1))
@@ -683,19 +812,36 @@ def derive_families(collection, log=print):
                 kind = kind_of.get(field, "other")
                 if kind not in FAMILY_KINDS:
                     kind = "other"
-                fams.append({"family": name, "kind": kind,
-                             "confidence": 0.85,
-                             "provenance": {
-                                 "via": ("v2-identity-evidence"
-                                         if field in (fields.get(
-                                             "_identity_evidence")
-                                             or [])
-                                         else "description-extraction"),
-                                 "field": field,
-                                 "date": datetime.now(
-                                     timezone.utc).isoformat()}})
+                canon = canonical_family(name, kind)
+                name, kind = canon["family"], canon["kind"]
+                fam = {"family": name, "kind": kind,
+                       "role": canon["role"],
+                       "confidence": 0.85,
+                       "provenance": {
+                           "via": ("v2-identity-evidence"
+                                   if field in (fields.get(
+                                       "_identity_evidence")
+                                       or [])
+                                   else "description-extraction"),
+                           "field": field,
+                           "synonym_rule": canon["rule"],
+                           "date": datetime.now(
+                               timezone.utc).isoformat()}}
+                if canon["alias_of"]:
+                    fam["alias_of"] = canon["alias_of"]
+                if canon["parent"]:
+                    fam["parent"] = canon["parent"]
+                    fam["relation"] = canon["relation"]
+                fams.append(fam)
                 reg = registry.setdefault(
-                    name, {"kind": kind, "members": []})
+                    name, {"kind": kind, "role": canon["role"],
+                           "members": [], "aliases": []})
+                if canon["alias_of"] and \
+                        canon["alias_of"] not in reg["aliases"]:
+                    reg["aliases"].append(canon["alias_of"])
+                if canon["parent"]:
+                    reg["parent"] = canon["parent"]
+                    reg["relation"] = canon["relation"]
                 if i not in reg["members"]:
                     reg["members"].append(i)
         # dedupe same family+kind
@@ -709,8 +855,25 @@ def derive_families(collection, log=print):
     # keep all: membership is data; groups page filters by size.
     (collection / "taxonomy-state.json").write_text(json.dumps(
         {"registry": registry, "assignments": assignments}, indent=1))
+    ambiguities = synonym_ambiguities(registry)
+    (collection / "synonym-ambiguities.json").write_text(json.dumps(
+        {"generated_at": datetime.now(timezone.utc).isoformat(),
+         "note": "token-subset family pairs not merged; oz "
+                 "ratification candidates (elicit session)",
+         "candidates": ambiguities}, indent=1))
+    alias_map = {a: {"canonical": n, "kind": v["kind"]}
+                 for n, v in registry.items()
+                 for a in v.get("aliases", [])}
+    (collection / "family-aliases.json").write_text(json.dumps(
+        {"generated_at": datetime.now(timezone.utc).isoformat(),
+         "aliases": alias_map,
+         "parents": {n: {"parent": v["parent"],
+                         "relation": v.get("relation")}
+                     for n, v in registry.items()
+                     if v.get("parent")}}, indent=1))
     log(f"derive: {len(registry)} families, "
-        f"{len(assignments)} assigned")
+        f"{len(assignments)} assigned, {len(alias_map)} aliases "
+        f"merged, {len(ambiguities)} ambiguities flagged")
     return registry, assignments
 
 
@@ -797,6 +960,19 @@ def digest(collection, log=print):
         top = sorted(by_kind[kind], key=lambda x: -x[1])[:15]
         lines.append(f"- {kind}: " + ", ".join(
             f"{n} x{s}" for n, s in top))
+    alias_doc = load_json(collection / "family-aliases.json", {})
+    amb_doc = load_json(collection / "synonym-ambiguities.json", {})
+    lines += ["", "## synonym resolution",
+              f"aliases merged: {len(alias_doc.get('aliases', {}))}; "
+              f"parent relations: "
+              f"{len(alias_doc.get('parents', {}))}; ambiguities "
+              f"flagged for oz: "
+              f"{len(amb_doc.get('candidates', []))} "
+              f"(synonym-ambiguities.json)"]
+    for a, v in sorted(alias_doc.get("aliases", {}).items()):
+        lines.append(f"- {a} -> {v['canonical']} [{v['kind']}]")
+    for n, v in sorted(alias_doc.get("parents", {}).items()):
+        lines.append(f"- {n} -{v.get('relation')}-> {v['parent']}")
     lines += ["", "## pattern proposals (model)"]
     for r in pattern.get("reports", []):
         for f in (r.get("families") or [])[:40]:
@@ -867,9 +1043,11 @@ def groups_page(collection, log=print):
                 f'<img src="{by_id[m]["thumbnail"]}" alt="" '
                 f'loading="lazy">' for m in f["members"][:12]
                 if m in by_id and by_id[m].get("thumbnail"))
+            alias_note = (" (aka " + ", ".join(f["aliases"]) + ")"
+                          if f.get("aliases") else "")
             cards.append(
                 f'<section class="fam" data-family="{f["family"]}" '
-                f'data-kind="{kind}"><h3>{f["family"]} '
+                f'data-kind="{kind}"><h3>{f["family"]}{alias_note} '
                 f'<span>x{f["size"]}</span></h3><div class="strip">'
                 f'{thumbs}</div><div class="verdicts">'
                 f'<button data-v="right">group right</button>'

@@ -49,6 +49,52 @@ class DescribeTest(unittest.TestCase):
             self.assertEqual(kinds,
                              {"character", "aesthetic", "format"})
 
+    def test_synonym_resolution(self):
+        c = describe.canonical_family
+        self.assertEqual(c("Ricky (Trailer Park Boys)",
+                           "character")["family"], "ricky")
+        self.assertEqual(c("Son Goku", "character")["family"],
+                         "goku")
+        self.assertEqual(describe.normalize_family("Pokémon"),
+                         "pokemon")
+        self.assertEqual(c("pok mon", "source")["family"],
+                         "pokemon")
+        xkcd = c("xkcd stick figures", "character")
+        self.assertEqual((xkcd["family"], xkcd["kind"]),
+                         ("xkcd", "format"))
+        doge = c("doge", "character")
+        self.assertEqual(doge["family"], "doge")  # not merged
+        self.assertEqual(doge["parent"], "shiba inu")
+        dbz = c("dragon ball z", "source")
+        self.assertEqual(dbz["family"], "dragon ball z")
+        self.assertEqual(dbz["parent"], "dragon ball")
+        self.assertEqual(c("low resolution", "aesthetic")["role"],
+                         "property")
+        self.assertEqual(c("doge", "character")["role"], "family")
+
+    def test_derive_merges_aliases(self):
+        with tempfile.TemporaryDirectory() as td:
+            c = Path(td)
+            (c / "schema.json").write_text(json.dumps(
+                describe.DEFAULT_SCHEMA))
+            (c / "extracted.json").write_text(json.dumps({
+                "a": {"characters": ["ricky"]},
+                "b": {"characters": ["Ricky (from Trailer Park "
+                                     "Boys)"]},
+                "c": {"characters": ["doge"],
+                      "aesthetic": ["low resolution"]},
+            }))
+            registry, assignments = describe.derive_families(
+                c, log=lambda *a: None)
+            self.assertEqual(len(registry["ricky"]["members"]), 2)
+            self.assertIn("ricky from trailer park boys",
+                          registry["ricky"]["aliases"])
+            self.assertEqual(
+                registry["low resolution"]["role"], "property")
+            self.assertTrue((c / "family-aliases.json").exists())
+            self.assertTrue(
+                (c / "synonym-ambiguities.json").exists())
+
     def test_corpus_compact_and_tokens(self):
         descs = {"x": {"description": "word " * 100,
                        "characters": ["doge"], "quality": "blurry"}}
