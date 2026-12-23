@@ -1,0 +1,886 @@
+#!/usr/bin/env python3
+"""description-first pipeline (oz dec 22 2026).
+
+stage 1 perception only: per canonical image, a detailed description,
+NO families/archetypes/categories. descriptions are the durable asset
+(collection/descriptions/<id>.json); taxonomy is derived from them
+afterward, cheap and redoable, without touching images again.
+
+parallelism per oz: batch rounds, one image per gemini key from the
+pool file, wait for the round, next round. per-key pacing and 429
+cooldown: a cooling key's slice requeues, other keys keep working.
+keys read into memory only, never logged/committed/printed.
+
+stage 2 taxonomy from descriptions (text-only): multi-membership
+families across kinds (character, format, aesthetic, source, ...),
+running-registry sequential assignment over description batches —
+registry prepended per batch, invent only when nothing fits, synonym
+resolution on merge. primary family retained for candidate dedupe.
+
+usage:
+  tools/describe pilot    --collection DIR [--model M] [--compare-model M]
+  tools/describe describe --collection DIR [--model M] [--limit N]
+  tools/describe taxonomy --collection DIR [--model M] [--batch 40]
+  tools/describe merge    --collection DIR
+  tools/describe stats    --collection DIR
+"""
+import argparse
+import base64
+import collections
+import json
+import random
+import re
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+DESCRIBE_PROMPT = """\
+Describe this image in as much detail as you can. This is pure
+description: do NOT assign categories, families, archetypes, or
+labels, and do not decide what the image is "for". Just say what is
+there, thoroughly enough that someone who cannot see it could
+reconstruct it and later group it with similar images.
+
+Cover: who/what is depicted (character or person identity if you
+recognize them, and how confident you are), action and expression,
+composition and layout (panels, crops, framing, where text sits),
+ALL visible text transcribed verbatim, style and medium (photo,
+drawing, screenshot, render, collage), image quality in concrete
+terms (blur, tiny/low resolution, jpeg artifacts, pixelation,
+watermarks, borders), era and source cues (franchise, show, game,
+platform UI, meme format you recognize as a visual fact), colors,
+emotional register of the depicted scene, and any salient weird
+detail a person would remember this image by.
+
+Answer ONLY a JSON object, no markdown fence:
+{"description":"detailed prose, 150-350 words",
+"visible_text":"all text verbatim, empty if none",
+"characters":["recognized characters/people, empty if none"],
+"quality":"concrete quality notes: blur/resolution/artifacts/crop",
+"style":"medium and visual style",
+"composition":"layout, panels, framing",
+"register":"emotional register of the scene",
+"salient":"the one detail someone would recall this image by"}"""
+
+FAMILY_KINDS = ["character", "format", "aesthetic", "source",
+                "composition", "era", "other"]
+
+TAXONOMY_PROMPT = """\
+You are building a family taxonomy over a meme/reaction-image
+archive from text descriptions only. Families are facets: one image
+belongs to MANY families across kinds. Kinds: character (person/
+character featured), format (meme template/base/composition type),
+aesthetic (visual quality/look, e.g. blurry-tiny, deep-fried,
+screenshot-of-text), source (franchise/show/game/platform), era,
+other. Invent a new kind only if none fits, and say so in the kind
+field.
+
+Below is the current family registry (name [kind] xMembers) and a
+batch of image descriptions. For each image assign every family it
+genuinely belongs to (typically 2-5), preferring EXISTING registry
+families whenever one fits — invent a new family only when nothing
+in the registry fits that facet. New family names: lowercase,
+stable, reusable wording another similar image would also receive
+(character name alone for character kind; look description for
+aesthetic). Do not invent near-duplicates of registry families.
+
+Answer ONLY a JSON object, no markdown fence:
+{"assignments":{"<id>":[{"family":"name","kind":"kind",
+"confidence":0.0-1.0}, ...], ...},
+"new_families":[{"family":"name","kind":"kind"}]}"""
+
+
+def load_json(path, default=None):
+    p = Path(path)
+    return json.loads(p.read_text()) if p.exists() else default
+
+
+def parse_json_obj(text):
+    if not text:
+        return None
+    t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M)
+    try:
+        obj = json.loads(t)
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        m = re.search(r"\{.*\}", t, re.S)
+        if not m:
+            return None
+        try:
+            obj = json.loads(m.group(0))
+            return obj if isinstance(obj, dict) else None
+        except Exception:
+            return None
+
+
+def parse_description(text):
+    obj = parse_json_obj(text)
+    if not obj or not str(obj.get("description", "")).strip():
+        return None
+    out = {"description": str(obj["description"]).strip()}
+    for f in ("visible_text", "quality", "style", "composition",
+              "register", "salient"):
+        out[f] = str(obj.get(f, "") or "").strip()
+    chars = obj.get("characters") or []
+    out["characters"] = [str(c).strip() for c in chars if str(c).strip()]
+    return out
+
+
+class KeyPool:
+    """one worker slot per key; per-key pacing + cooldown state."""
+
+    def __init__(self, keys_file=None, min_interval=6.0):
+        path = Path(keys_file or
+                    Path.home() / ".config/casu/gemini-keys.txt")
+        self.keys = [l.strip() for l in path.read_text().splitlines()
+                     if l.strip() and not l.startswith("#")]
+        if not self.keys:
+            raise RuntimeError("no gemini keys in pool file")
+        self.min_interval = min_interval
+        self.next_at = [0.0] * len(self.keys)
+        self.cooldown_until = [0.0] * len(self.keys)
+        self.lock = threading.Lock()
+
+    def __len__(self):
+        return len(self.keys)
+
+    def call(self, slot, model, parts, max_tokens=2000, timeout=180):
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next_at[slot],
+                        self.cooldown_until[slot])
+            self.next_at[slot] = start + self.min_interval
+        delay = start - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
+        body = {"contents": [{"parts": parts}],
+                "generationConfig": {
+                    "temperature": 0.2,
+                    "maxOutputTokens": max_tokens,
+                    "responseMimeType": "application/json"}}
+        req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={self.keys[slot]}",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                data = json.load(r)
+        except urllib.error.HTTPError as e:
+            detail = e.read()[:300].decode(errors="replace")
+            if e.code == 429:
+                with self.lock:
+                    self.cooldown_until[slot] = time.monotonic() + 90
+            raise RuntimeError(f"http {e.code}: {detail}")
+        cands = data.get("candidates") or []
+        if not cands:
+            raise RuntimeError(f"no candidates: {str(data)[:200]}")
+        text = "".join(p.get("text", "") for p in
+                       cands[0].get("content", {}).get("parts", []))
+        return text, data.get("usageMetadata") or {}
+
+
+def canonical_entries(collection):
+    catalog = load_json(Path(collection) / "classified-catalog.json", {})
+    return [a for a in catalog.get("archetypes", [])
+            if a.get("is_canonical")]
+
+
+def describe_one(pool, slot, collection, entry, model, out_dir):
+    path = Path(collection) / entry["image"]
+    mime = "image/png" if path.suffix == ".png" else "image/jpeg"
+    parts = [{"text": DESCRIBE_PROMPT},
+             {"inline_data": {"mime_type": mime,
+                              "data": base64.b64encode(
+                                  path.read_bytes()).decode()}}]
+    text, usage = pool.call(slot, model, parts)
+    parsed = parse_description(text)
+    if parsed is None:
+        raise RuntimeError(f"unparseable description: {text[:160]!r}")
+    result = {"id": entry["id"], "hash": entry["hash"],
+              **parsed,
+              "provenance": {"model": model, "provider": "gemini-pool",
+                             "route": "per-image, key-pinned round",
+                             "date": datetime.now(
+                                 timezone.utc).isoformat()},
+              "usage": usage}
+    tmp = out_dir / f"{entry['id']}.tmp"
+    tmp.write_text(json.dumps(result, indent=1))
+    tmp.replace(out_dir / f"{entry['id']}.json")
+    return result
+
+
+def describe_pass(collection, model="gemini-3.5-flash-lite", limit=None,
+                  ids=None, out_name="descriptions", log=print,
+                  max_rounds=None, workers_per_key=2):
+    """batch rounds: one image per key, wait, next round (oz dec 22)."""
+    collection = Path(collection)
+    out = collection / out_name
+    out.mkdir(parents=True, exist_ok=True)
+    entries = canonical_entries(collection)
+    if ids:
+        wanted = list(ids)
+        by_id = {a["id"]: a for a in entries}
+        entries = [by_id[i] for i in wanted if i in by_id]
+    todo = [a for a in entries if not (out / f"{a['id']}.json").exists()]
+    if limit:
+        todo = todo[:limit]
+    pool = KeyPool()
+    log(f"describe: {len(entries)} canonicals, {len(todo)} to do, "
+        f"model {model}, {len(pool)} keys, rounds of {len(pool)}")
+    attempts = collections.Counter()
+    failures, done = [], 0
+    lock = threading.Lock()
+    queue = list(todo)
+    qlock = threading.Lock()
+    def worker(slot):
+        nonlocal done
+        while True:
+            with qlock:
+                if not queue:
+                    return
+                entry = queue.pop(0)
+            try:
+                describe_one(pool, slot, collection, entry, model, out)
+                with lock:
+                    done += 1
+                    if done % 50 == 0:
+                        log(f"describe {done}/{len(todo)} queued {len(queue)} failures {len(failures)}", flush=True)
+            except Exception as e:
+                msg = str(e)
+                with lock:
+                    attempts[entry["id"]] += 1
+                    if attempts[entry["id"]] < 6 and ("429" in msg or "503" in msg or "unparseable" in msg):
+                        queue.append(entry)
+                        if attempts[entry["id"]] == 1:
+                            log(f"requeue {entry['id']}: {msg[:80]}", flush=True)
+                    else:
+                        failures.append({"id": entry["id"], "error": msg[:300]})
+                        log(f"FAIL {entry['id']}: {msg[:160]}", flush=True)
+    rounds = 0
+    slots = [s for s in range(len(pool)) for _ in range(workers_per_key)]
+    with ThreadPoolExecutor(max_workers=len(slots)) as ex:
+        list(ex.map(worker, slots))
+    summary = {"done": done, "failures": failures, "model": model,
+               "rounds": rounds, "remaining": len(queue)}
+    (collection / "descriptions-run.json").write_text(
+        json.dumps(summary, indent=1))
+    log(json.dumps({**summary, "failures": len(failures)}))
+    return summary
+
+
+PILOT_FORCED = ["imported-19b60b4bdd0e",   # tyler1 dent
+                "imported-3dde332ba6e0",   # green face
+                "imported-df17f0df0ad0",   # wisdom comic
+                "imported-7f8e6f5a8abb",   # vsauce (identity grep)
+                "imported-0601647e45b4"]   # blurry (identity grep)
+
+
+def pilot(collection, model="gemini-3.5-flash-lite",
+          compare_model="gemini-3.5-flash", n=45, log=print):
+    entries = canonical_entries(collection)
+    rng = random.Random(20261222)
+    rest = [a["id"] for a in entries if a["id"] not in PILOT_FORCED]
+    ids = PILOT_FORCED + rng.sample(rest, max(0, n - len(PILOT_FORCED)))
+    describe_pass(collection, model=model, ids=ids, log=log)
+    if compare_model:
+        describe_pass(collection, model=compare_model,
+                      ids=ids[:9], out_name="descriptions-pilot-compare",
+                      log=log)
+    return ids
+
+
+def load_descriptions(collection):
+    out = Path(collection) / "descriptions"
+    by_id = {}
+    if out.exists():
+        for p in out.glob("*.json"):
+            try:
+                doc = json.loads(p.read_text())
+                by_id[doc["id"]] = doc
+            except Exception:
+                continue
+    return by_id
+
+
+def normalize_family(name):
+    n = re.sub(r"[^a-z0-9 ]+", " ", (name or "").lower())
+    n = re.sub(r"\s+", " ", n).strip()
+    return re.sub(r"^(the|a|an) ", "", n)
+
+
+def taxonomy_pass(collection, model="gemini-3.5-flash-lite", batch=40,
+                  limit=None, log=print):
+    """running-registry sequential assignment over descriptions."""
+    collection = Path(collection)
+    descs = load_descriptions(collection)
+    state_path = collection / "taxonomy-state.json"
+    state = load_json(state_path, {"registry": {}, "assignments": {}})
+    registry, assignments = state["registry"], state["assignments"]
+    todo = [i for i in sorted(descs) if i not in assignments]
+    if limit:
+        todo = todo[:limit]
+    pool = KeyPool(min_interval=4.0)
+    log(f"taxonomy: {len(descs)} descriptions, {len(todo)} to assign, "
+        f"registry {len(registry)} families, batch {batch}")
+    slot = 0
+    for start in range(0, len(todo), batch):
+        chunk = todo[start:start + batch]
+        reg_lines = [f"{name} [{v['kind']}] x{len(v['members'])}"
+                     for name, v in sorted(registry.items())]
+        items = []
+        for i in chunk:
+            d = descs[i]
+            items.append(f"ID {i}\n{d['description']}\n"
+                         f"characters: {', '.join(d['characters'])}\n"
+                         f"quality: {d['quality']}\n"
+                         f"visible_text: {d['visible_text'][:200]}")
+        prompt = (TAXONOMY_PROMPT + "\n\nREGISTRY:\n"
+                  + ("\n".join(reg_lines) or "(empty)")
+                  + "\n\nIMAGES:\n" + "\n\n".join(items))
+        attempt = 0
+        while True:
+            try:
+                text, _ = pool.call(slot % len(pool), model,
+                                    [{"text": prompt}],
+                                    max_tokens=8000)
+                slot += 1
+                break
+            except RuntimeError as e:
+                attempt += 1
+                slot += 1
+                if attempt >= len(pool) * 2:
+                    raise
+                log(f"taxonomy batch {start}: {str(e)[:100]}, "
+                    f"next key")
+                time.sleep(10)
+        obj = parse_json_obj(text) or {}
+        got = obj.get("assignments") or {}
+        for i in chunk:
+            fams = []
+            for f in got.get(i) or []:
+                name = normalize_family(f.get("family", ""))
+                kind = str(f.get("kind", "other")).lower().strip()
+                if not name:
+                    continue
+                if kind not in FAMILY_KINDS:
+                    kind = "other"
+                try:
+                    conf = float(f.get("confidence", 0.8))
+                except Exception:
+                    conf = 0.8
+                fams.append({"family": name, "kind": kind,
+                             "confidence": round(conf, 2),
+                             "provenance": {
+                                 "model": model,
+                                 "via": "description-taxonomy",
+                                 "date": datetime.now(
+                                     timezone.utc).isoformat()}})
+                reg = registry.setdefault(
+                    name, {"kind": kind, "members": []})
+                if i not in reg["members"]:
+                    reg["members"].append(i)
+            assignments[i] = fams
+        state_path.write_text(json.dumps(
+            {"registry": registry, "assignments": assignments}, indent=1))
+        log(f"taxonomy {min(start + batch, len(todo))}/{len(todo)} "
+            f"registry {len(registry)}")
+    return state
+
+
+def merge(collection, log=print):
+    """families.json + families[] overlay on catalog (partial-safe)."""
+    collection = Path(collection)
+    state = load_json(collection / "taxonomy-state.json",
+                      {"registry": {}, "assignments": {}})
+    registry, assignments = state["registry"], state["assignments"]
+    catalog = load_json(collection / "classified-catalog.json", {})
+    entries = catalog.get("archetypes", [])
+    by_cluster = {}
+    for a in entries:
+        if a.get("is_canonical"):
+            by_cluster[a["cluster"]] = a["id"]
+    fams_out = []
+    for name, v in sorted(registry.items()):
+        fams_out.append({"family": name, "kind": v["kind"],
+                         "members": v["members"],
+                         "size": len(v["members"])})
+    (collection / "families.json").write_text(json.dumps(
+        {"generated_at": datetime.now(timezone.utc).isoformat(),
+         "families": fams_out}, indent=1))
+    n_multi = 0
+    for a in entries:
+        canon = a["id"] if a.get("is_canonical") else \
+            by_cluster.get(a["cluster"])
+        fams = assignments.get(canon) if canon else None
+        if fams:
+            a["families"] = fams
+            # primary: highest-confidence format/character family,
+            # else highest confidence overall (dedupe key)
+            ranked = sorted(
+                fams, key=lambda f: (
+                    f["kind"] in ("format", "character"),
+                    f["confidence"]), reverse=True)
+            a["primary_family"] = ranked[0]["family"]
+            if len(fams) > 1:
+                n_multi += 1
+    (collection / "classified-catalog.json").write_text(
+        json.dumps(catalog, indent=1))
+    stubs = load_json(collection / "catalog-stubs.json", None)
+    if isinstance(stubs, dict) and "archetypes" in stubs:
+        stub_entries = stubs["archetypes"]
+    elif isinstance(stubs, list):
+        stub_entries = stubs
+    else:
+        stub_entries = []
+    by_id = {a["id"]: a for a in entries}
+    for s in stub_entries:
+        src = by_id.get(s.get("id"))
+        if src and src.get("families"):
+            s["families"] = src["families"]
+            s["primary_family"] = src.get("primary_family")
+    if stub_entries:
+        (collection / "catalog-stubs.json").write_text(
+            json.dumps(stubs, indent=1))
+    log(f"merge: {len(fams_out)} families, {n_multi} multi-family "
+        f"entries")
+    return fams_out
+
+
+def stats(collection, log=print):
+    collection = Path(collection)
+    descs = load_descriptions(collection)
+    state = load_json(collection / "taxonomy-state.json",
+                      {"registry": {}, "assignments": {}})
+    registry, assignments = state["registry"], state["assignments"]
+    by_kind = collections.Counter(v["kind"] for v in registry.values())
+    log(f"descriptions {len(descs)}/3602 canonicals")
+    log(f"families {len(registry)} by kind {dict(by_kind)}")
+    for kind in sorted(by_kind):
+        top = sorted((v for v in registry.items()
+                      if v[1]["kind"] == kind),
+                     key=lambda kv: -len(kv[1]["members"]))[:8]
+        log(kind + ": " + ", ".join(
+            f"{n} x{len(v['members'])}" for n, v in top))
+    multi = sum(1 for f in assignments.values() if len(f) > 1)
+    none = sum(1 for f in assignments.values() if not f)
+    log(f"assigned {len(assignments)}, multi-family {multi}, "
+        f"zero-family {none}")
+    return {"descriptions": len(descs), "families": len(registry),
+            "by_kind": dict(by_kind), "multi": multi, "none": none}
+
+# ---- stage 2: global pattern parse + schema discovery + extraction ----
+# oz dec 22: local classification without global context is the error
+# surface; description first, reconstruct what's needed from that.
+
+SCHEMA_PROMPT = """\
+Below is a sample of detailed descriptions of meme/reaction images.
+Discover a schema: what specific pieces of data should be pulled
+from EVERY description so the archive can later be grouped into
+multi-membership families (character, format, aesthetic/quality,
+source, era, composition, register...)? Propose 8-14 fields. For
+each: field name (snake_case), kind, what to extract, whether it is
+single value or list, and 3 example values from the sample.
+Answer ONLY JSON: {"fields":[{"field":"...","kind":"character|
+format|aesthetic|source|era|composition|register|other",
+"extract":"...","list":true,"examples":["..."]}]}"""
+
+EXTRACT_PROMPT = """\
+Extract the schema fields from each image description below.
+Text only: use only what the description says; empty list/string
+when absent, never guess beyond the text. Values lowercase, stable
+reusable wording (character name alone; aesthetic as short look
+phrase like "blurry tiny" or "deep fried"). Answer ONLY JSON:
+{"extracted":{"<id>":{"<field>": value-or-list, ...}, ...}}"""
+
+PATTERN_PROMPT = """\
+Below are detailed descriptions of meme/reaction images (id +
+description). Parse patterns across the WHOLE set, not per image:
+recurring characters/people, formats/templates, aesthetic looks
+(blurry tiny, deep-fried, screenshot...), sources/franchises, eras,
+compositions, registers, and any grouping a person sorting this
+archive would invent. For each proposed family: name, kind,
+approx member count, example ids, and why it coheres. Also report
+surprises and near-duplicate clusters you notice. Answer ONLY JSON:
+{"families":[{"family":"...","kind":"...","approx_members":0,
+"example_ids":["..."],"why":"..."}],"patterns":["..."],
+"surprises":["..."]}"""
+
+DEFAULT_SCHEMA = {"fields": [
+    {"field": "characters", "kind": "character", "list": True,
+     "extract": "named characters/people featured"},
+    {"field": "format", "kind": "format", "list": True,
+     "extract": "meme format/template/composition type"},
+    {"field": "aesthetic", "kind": "aesthetic", "list": True,
+     "extract": "visual quality/look tags"},
+    {"field": "source", "kind": "source", "list": True,
+     "extract": "franchise/show/game/platform"},
+    {"field": "era", "kind": "era", "list": True,
+     "extract": "era/decade cues"},
+    {"field": "composition", "kind": "composition", "list": True,
+     "extract": "layout/panels/framing type"},
+    {"field": "register", "kind": "register", "list": True,
+     "extract": "emotional register tags"},
+]}
+
+
+def corpus_compact(descs):
+    lines = []
+    for i in sorted(descs):
+        d = descs[i]
+        lines.append(f"{i}: {d['description']} "
+                     f"[chars: {', '.join(d['characters'])}] "
+                     f"[quality: {d['quality']}]")
+    return "\n".join(lines)
+
+
+def est_tokens(text):
+    return round(len(text) / 4)
+
+
+def text_call(pool, slot, model, prompt, max_tokens=8000):
+    attempt = 0
+    while True:
+        try:
+            text, _ = pool.call(slot % len(pool), model,
+                                [{"text": prompt}],
+                                max_tokens=max_tokens)
+            return text, slot + 1
+        except RuntimeError as e:
+            attempt += 1
+            slot += 1
+            if attempt >= len(pool) * 2:
+                raise
+            time.sleep(15)
+
+
+def schema_pass(collection, model="gemini-3.5-flash-lite", log=print):
+    collection = Path(collection)
+    descs = load_descriptions(collection)
+    rng = random.Random(20261222)
+    sample = rng.sample(sorted(descs), min(60, len(descs)))
+    pool = KeyPool(min_interval=4.0)
+    prompt = SCHEMA_PROMPT + "\n\n" + "\n\n".join(
+        f"ID {i}\n{descs[i]['description']}" for i in sample)
+    try:
+        text, _ = text_call(pool, 0, model, prompt)
+        schema = parse_json_obj(text)
+        if not schema or not schema.get("fields"):
+            raise RuntimeError("empty schema")
+        schema["provenance"] = {"model": model, "sample": len(sample),
+                                "date": datetime.now(
+                                    timezone.utc).isoformat()}
+    except Exception as e:
+        log(f"schema discovery failed ({str(e)[:120]}); "
+            f"default schema")
+        schema = {**DEFAULT_SCHEMA,
+                  "provenance": {"model": "default-fallback",
+                                 "error": str(e)[:200]}}
+    (collection / "schema.json").write_text(json.dumps(schema, indent=1))
+    log(f"schema: {[f['field'] for f in schema['fields']]}")
+    return schema
+
+
+def extract_pass(collection, model="gemini-3.5-flash-lite", batch=40,
+                 log=print):
+    collection = Path(collection)
+    descs = load_descriptions(collection)
+    schema = load_json(collection / "schema.json") or \
+        schema_pass(collection, model=model, log=log)
+    path = collection / "extracted.json"
+    extracted = load_json(path, {})
+    todo = [i for i in sorted(descs) if i not in extracted]
+    pool = KeyPool(min_interval=4.0)
+    slot = 0
+    log(f"extract: {len(todo)} to do, batch {batch}")
+    for start in range(0, len(todo), batch):
+        chunk = todo[start:start + batch]
+        prompt = (EXTRACT_PROMPT + "\n\nSCHEMA:\n"
+                  + json.dumps(schema["fields"])
+                  + "\n\nDESCRIPTIONS:\n" + "\n\n".join(
+                      f"ID {i}\n{descs[i]['description']}\n"
+                      f"characters: {descs[i]['characters']}\n"
+                      f"quality: {descs[i]['quality']}\n"
+                      f"style: {descs[i]['style']}"
+                      for i in chunk))
+        text, slot = text_call(pool, slot, model, prompt)
+        got = (parse_json_obj(text) or {}).get("extracted") or {}
+        for i in chunk:
+            extracted[i] = got.get(i) or {}
+        path.write_text(json.dumps(extracted, indent=1))
+        log(f"extract {min(start+batch, len(todo))}/{len(todo)}")
+    return extracted
+
+
+def derive_families(collection, log=print):
+    """deterministic families from extracted fields: value = family."""
+    collection = Path(collection)
+    schema = load_json(collection / "schema.json", DEFAULT_SCHEMA)
+    extracted = load_json(collection / "extracted.json", {})
+    kind_of = {f["field"]: f.get("kind", "other")
+               for f in schema["fields"]}
+    registry, assignments = {}, {}
+    for i, fields in extracted.items():
+        fams = []
+        for field, value in (fields or {}).items():
+            values = value if isinstance(value, list) else [value]
+            for v in values:
+                name = normalize_family(str(v))
+                if not name or len(name) < 3:
+                    continue
+                kind = kind_of.get(field, "other")
+                if kind not in FAMILY_KINDS:
+                    kind = "other"
+                fams.append({"family": name, "kind": kind,
+                             "confidence": 0.85,
+                             "provenance": {
+                                 "via": "description-extraction",
+                                 "field": field,
+                                 "date": datetime.now(
+                                     timezone.utc).isoformat()}})
+                reg = registry.setdefault(
+                    name, {"kind": kind, "members": []})
+                if i not in reg["members"]:
+                    reg["members"].append(i)
+        # dedupe same family+kind
+        seen, uniq = set(), []
+        for f in fams:
+            k = (f["family"], f["kind"])
+            if k not in seen:
+                seen.add(k); uniq.append(f)
+        assignments[i] = uniq
+    # drop singleton non-character families from registry view?
+    # keep all: membership is data; groups page filters by size.
+    (collection / "taxonomy-state.json").write_text(json.dumps(
+        {"registry": registry, "assignments": assignments}, indent=1))
+    log(f"derive: {len(registry)} families, "
+        f"{len(assignments)} assigned")
+    return registry, assignments
+
+
+def pattern_pass(collection, model="gemini-3.5-flash-lite", log=print):
+    collection = Path(collection)
+    descs = load_descriptions(collection)
+    corpus = corpus_compact(descs)
+    tokens = est_tokens(corpus)
+    log(f"corpus: {len(descs)} descriptions, {len(corpus)} chars, "
+        f"~{tokens} est tokens; full 3602 projection "
+        f"~{round(tokens * 3602 / max(1, len(descs)))}")
+    pool = KeyPool(min_interval=4.0)
+    reports = []
+    if tokens < 650000:
+        chunks = [corpus]
+        route = "whole-corpus single call"
+    else:
+        lines = corpus.splitlines()
+        chunks = ["\n".join(lines[i:i+400])
+                  for i in range(0, len(lines), 400)]
+        route = f"hierarchical {len(chunks)} chunks"
+    log(f"pattern route: {route}")
+    slot = 0
+    for ci, chunk in enumerate(chunks):
+        try:
+            text, slot = text_call(
+                pool, slot, model, PATTERN_PROMPT + "\n\n" + chunk)
+            reports.append(parse_json_obj(text) or
+                           {"raw": text[:2000]})
+        except Exception as e:
+            reports.append({"error": str(e)[:300], "chunk": ci})
+            log(f"pattern chunk {ci} failed: {str(e)[:120]}")
+    out = {"route": route, "est_tokens": tokens,
+           "descriptions": len(descs), "model": model,
+           "date": datetime.now(timezone.utc).isoformat(),
+           "reports": reports}
+    (collection / "pattern-report.json").write_text(
+        json.dumps(out, indent=1))
+    return out
+
+
+def digest(collection, log=print):
+    """corpus digest tacitus can read: sample + stats + proposals."""
+    collection = Path(collection)
+    descs = load_descriptions(collection)
+    state = load_json(collection / "taxonomy-state.json",
+                      {"registry": {}, "assignments": {}})
+    registry = state["registry"]
+    pattern = load_json(collection / "pattern-report.json", {})
+    schema = load_json(collection / "schema.json", {})
+    corpus = corpus_compact(descs)
+    words = [len(d["description"].split()) for d in descs.values()]
+    chars = collections.Counter(
+        c.lower() for d in descs.values() for c in d["characters"])
+    quality_terms = collections.Counter()
+    for d in descs.values():
+        for t in ("blurry", "tiny", "low resolution", "pixelated",
+                  "jpeg", "screenshot", "watermark", "cropped"):
+            if t in (d["quality"] + d["description"]).lower():
+                quality_terms[t] += 1
+    rng = random.Random(7)
+    sample = rng.sample(sorted(descs), min(25, len(descs)))
+    lines = ["# descriptions corpus digest", "",
+             f"descriptions: {len(descs)} canonicals; "
+             f"mean {round(sum(words)/max(1,len(words)))} words; "
+             f"corpus ~{est_tokens(corpus)} est tokens "
+             f"(full-3602 projection "
+             f"~{round(est_tokens(corpus)*3602/max(1,len(descs)))})",
+             f"pattern route: {pattern.get('route', 'not run')}",
+             f"schema fields: "
+             f"{[f['field'] for f in schema.get('fields', [])]}",
+             "", "## top named characters",
+             ", ".join(f"{c} x{n}" for c, n in chars.most_common(30)),
+             "", "## quality term frequency",
+             ", ".join(f"{t} x{n}" for t, n in
+                       quality_terms.most_common()),
+             "", "## largest families by kind"]
+    by_kind = collections.defaultdict(list)
+    for name, v in registry.items():
+        by_kind[v["kind"]].append((name, len(v["members"])))
+    for kind in sorted(by_kind):
+        top = sorted(by_kind[kind], key=lambda x: -x[1])[:15]
+        lines.append(f"- {kind}: " + ", ".join(
+            f"{n} x{s}" for n, s in top))
+    lines += ["", "## pattern proposals (model)"]
+    for r in pattern.get("reports", []):
+        for f in (r.get("families") or [])[:40]:
+            lines.append(f"- {f.get('family')} [{f.get('kind')}] "
+                         f"~{f.get('approx_members')}: "
+                         f"{f.get('why', '')}")
+        for p in (r.get("patterns") or []):
+            lines.append(f"- pattern: {p}")
+        for s_ in (r.get("surprises") or []):
+            lines.append(f"- surprise: {s_}")
+    lines += ["", "## sample descriptions"]
+    for i in sample:
+        d = descs[i]
+        lines.append(f"### {i}\n{d['description']}\n"
+                     f"characters: {d['characters']}; "
+                     f"quality: {d['quality']}; "
+                     f"salient: {d['salient']}")
+    lines += ["", "## tacitus pattern pass",
+              "(tacitus: read sample+stats above, write own family "
+              "proposals here, flag disagreements with model "
+              "taxonomy for oz ratification — do not silently "
+              "resolve.)"]
+    path = collection / "descriptions-digest.md"
+    path.write_text("\n".join(lines))
+    log(f"digest -> {path}")
+    return path
+
+def groups_page(collection, log=print):
+    """groups.html by kind: largest families, verdict capture."""
+    collection = Path(collection)
+    fams = load_json(collection / "families.json", {}).get(
+        "families", [])
+    catalog = load_json(collection / "classified-catalog.json", {})
+    by_id = {a["id"]: a for a in catalog.get("archetypes", [])}
+    by_kind = collections.defaultdict(list)
+    for f in fams:
+        if f["size"] >= 2:
+            by_kind[f["kind"]].append(f)
+    sections = []
+    for kind in sorted(by_kind):
+        top = sorted(by_kind[kind], key=lambda f: -f["size"])[:25]
+        cards = []
+        for f in top:
+            thumbs = "".join(
+                f'<img src="{by_id[m]["thumbnail"]}" alt="" '
+                f'loading="lazy">' for m in f["members"][:12]
+                if m in by_id and by_id[m].get("thumbnail"))
+            cards.append(
+                f'<section class="fam" data-family="{f["family"]}" '
+                f'data-kind="{kind}"><h3>{f["family"]} '
+                f'<span>x{f["size"]}</span></h3><div class="strip">'
+                f'{thumbs}</div><div class="verdicts">'
+                f'<button data-v="right">group right</button>'
+                f'<button data-v="split">split</button>'
+                f'<button data-v="merge">merge-note</button></div>'
+                f'<input placeholder="note (optional)"></section>')
+        sections.append(f"<h2>{kind}</h2>" + "".join(cards))
+    html = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>families by kind</title><style>
+body{font-family:system-ui,sans-serif;margin:16px;max-width:900px}
+.strip{display:flex;gap:6px;overflow-x:auto}.strip img{height:110px}
+.fam{border:1px solid #888;border-radius:10px;padding:10px;margin:10px 0}
+button{min-height:44px;margin:4px;padding:8px 14px}
+button[aria-pressed=true]{outline:3px solid currentColor;font-weight:700}
+input{width:100%;min-height:40px;margin-top:6px}
+#bar{position:sticky;top:0;background:Canvas;padding:8px 0}</style>
+</head><body><h1>families by kind</h1>
+<p>multi-membership families derived from descriptions. verdicts
+save on this device as you tap.</p>
+<div id="bar"><span id="progress"></span>
+<button id="export">export group-corrections.json</button></div>
+""" + "".join(sections) + """<script>
+const KEY="rp-group-verdicts-v2";
+let state={};try{state=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function render(){const n=Object.keys(state).length;
+document.getElementById("progress").textContent=n+" judged ";
+document.querySelectorAll(".fam").forEach(s=>{
+const k=s.dataset.kind+":"+s.dataset.family,v=state[k]||{};
+s.querySelectorAll("button[data-v]").forEach(b=>
+b.setAttribute("aria-pressed",b.dataset.v===v.verdict?"true":"false"));
+const inp=s.querySelector("input");if(document.activeElement!==inp)
+inp.value=v.note||""})}
+document.querySelectorAll(".fam").forEach(s=>{
+const k=s.dataset.kind+":"+s.dataset.family;
+s.querySelectorAll("button[data-v]").forEach(b=>b.onclick=()=>{
+state[k]={...(state[k]||{}),verdict:b.dataset.v};save()});
+s.querySelector("input").onchange=e=>{
+state[k]={...(state[k]||{}),note:e.target.value};save()}});
+document.getElementById("export").onclick=()=>{
+const blob=new Blob([JSON.stringify(state,null,1)],
+{type:"application/json"});const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);a.download="group-corrections.json";
+a.click()};
+render();</script></body></html>"""
+    (collection / "groups.html").write_text(html)
+    log(f"groups.html: kinds { {k: len(v) for k, v in by_kind.items()} }")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("pilot", "describe", "taxonomy", "merge", "stats", "schema", "extract", "derive", "pattern", "digest", "groups"):
+        p = sub.add_parser(name)
+        p.add_argument("--collection", required=True)
+        p.add_argument("--model", default="gemini-3.5-flash-lite")
+        p.add_argument("--limit", type=int)
+        p.add_argument("--batch", type=int, default=40)
+        p.add_argument("--compare-model", default="gemini-3.5-flash")
+    args = ap.parse_args()
+    if args.cmd == "pilot":
+        pilot(args.collection, model=args.model,
+              compare_model=args.compare_model)
+    elif args.cmd == "describe":
+        describe_pass(args.collection, model=args.model,
+                      limit=args.limit)
+    elif args.cmd == "taxonomy":
+        taxonomy_pass(args.collection, model=args.model,
+                      batch=args.batch, limit=args.limit)
+    elif args.cmd == "merge":
+        merge(args.collection)
+    elif args.cmd == "stats":
+        stats(args.collection)
+    elif args.cmd == "schema":
+        schema_pass(args.collection, model=args.model)
+    elif args.cmd == "extract":
+        extract_pass(args.collection, model=args.model, batch=args.batch)
+    elif args.cmd == "derive":
+        derive_families(args.collection)
+    elif args.cmd == "pattern":
+        pattern_pass(args.collection, model=args.model)
+    elif args.cmd == "digest":
+        digest(args.collection)
+    elif args.cmd == "groups":
+        groups_page(args.collection)
+
+
+if __name__ == "__main__":
+    main()
