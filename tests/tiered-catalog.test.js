@@ -106,4 +106,24 @@ check("empty catalog ranks empty, beats stay silent-safe", () => {
   assert.strictEqual(assigned[0].chosen, undefined);
 });
 
+check("multi-membership families: primary dedupe + family scoring", () => {
+  const entries = core.normalizeCatalog([
+    { id: "1", families: [{family: "michael from vsauce", kind: "character"},
+                           {family: "blurry tiny", kind: "aesthetic"}],
+      primary_family: "michael from vsauce",
+      description: {description: "blurry vsauce still",
+                    characters: ["Michael from Vsauce"]} },
+    { id: "2", families: [{family: "blurry tiny", kind: "aesthetic"}],
+      primary_family: "michael from vsauce" },
+    { id: "3", keywords: ["vsauce"] }], "collection");
+  assert.strictEqual(entries[0].families.length, 2);
+  const ranked = core.rankCandidates(entries,
+    { context: "blurry tiny michael from vsauce" }, {});
+  assert.strictEqual(ranked[0].archetype.id, "1");
+  assert.ok(ranked[0].why.some((w) => w.indexOf("family:") === 0));
+  assert.ok(ranked[0].why.some((w) => w.indexOf("character:") === 0));
+  const ids = ranked.map((r) => r.archetype.id);
+  assert.ok(ids.indexOf("2") > ids.indexOf("3") || ids.length < 3);
+});
+
 console.log(passed + " tiered-catalog checks passed");
