@@ -74,7 +74,9 @@ Answer ONLY a JSON object, no markdown fence:
 "salient":"the one detail someone would recall this image by"}"""
 
 FAMILY_KINDS = ["character", "format", "aesthetic", "source",
-                "composition", "era", "other"]
+                "composition", "era", "register", "other"]
+JUNK_VALUES = {"none", "true", "false", "unknown", "n a",
+               "primary character", "not applicable", "various"}
 
 TAXONOMY_PROMPT = """\
 You are building a family taxonomy over a meme/reaction-image
@@ -566,7 +568,7 @@ def text_call(pool, slot, model, prompt, max_tokens=8000):
                                 [{"text": prompt}],
                                 max_tokens=max_tokens)
             return text, slot + 1
-        except RuntimeError as e:
+        except Exception as e:
             attempt += 1
             slot += 1
             if attempt >= len(pool) * 2:
@@ -611,10 +613,12 @@ def extract_pass(collection, model="gemini-3.5-flash-lite", batch=40,
     extracted = load_json(path, {})
     todo = [i for i in sorted(descs) if i not in extracted]
     pool = KeyPool(min_interval=4.0)
-    slot = 0
     log(f"extract: {len(todo)} to do, batch {batch}")
-    for start in range(0, len(todo), batch):
-        chunk = todo[start:start + batch]
+    chunks = [todo[i:i+batch] for i in range(0, len(todo), batch)]
+    lock = threading.Lock()
+    done = [0]
+    def work(args):
+        slot, chunk = args
         prompt = (EXTRACT_PROMPT + "\n\nSCHEMA:\n"
                   + json.dumps(schema["fields"])
                   + "\n\nDESCRIPTIONS:\n" + "\n\n".join(
@@ -623,12 +627,17 @@ def extract_pass(collection, model="gemini-3.5-flash-lite", batch=40,
                       f"quality: {descs[i]['quality']}\n"
                       f"style: {descs[i]['style']}"
                       for i in chunk))
-        text, slot = text_call(pool, slot, model, prompt)
+        text, _ = text_call(pool, slot, model, prompt)
         got = (parse_json_obj(text) or {}).get("extracted") or {}
-        for i in chunk:
-            extracted[i] = got.get(i) or {}
-        path.write_text(json.dumps(extracted, indent=1))
-        log(f"extract {min(start+batch, len(todo))}/{len(todo)}")
+        with lock:
+            for i in chunk:
+                extracted[i] = got.get(i) or {}
+            path.write_text(json.dumps(extracted, indent=1))
+            done[0] += len(chunk)
+            log(f"extract {done[0]}/{len(todo)}", flush=True)
+    with ThreadPoolExecutor(max_workers=len(pool)) as ex:
+        list(ex.map(work, [(i % len(pool), c)
+                           for i, c in enumerate(chunks)]))
     return extracted
 
 
@@ -640,13 +649,36 @@ def derive_families(collection, log=print):
     kind_of = {f["field"]: f.get("kind", "other")
                for f in schema["fields"]}
     registry, assignments = {}, {}
+    # v2 identity character evidence join (provenance-labeled):
+    # descriptions that named nobody inherit v2 character as a
+    # character-family membership, marked as identity evidence.
+    identities = {}
+    idir = collection / "grouping" / "identity"
+    if idir.exists():
+        for fp in idir.glob("*.json"):
+            try:
+                doc = json.loads(fp.read_text())
+                identities[doc["id"]] = doc.get("identity", {})
+            except Exception:
+                continue
     for i, fields in extracted.items():
+        fields = dict(fields or {})
+        desc_chars = [normalize_family(str(c)) for c in
+                      (fields.get("characters") or
+                       fields.get("primary_character") or [])]
+        v2char = normalize_family(
+            (identities.get(i) or {}).get("character", ""))
+        if v2char and not desc_chars:
+            fields.setdefault("primary_character", []).append(v2char)
+            fields["_identity_evidence"] = ["primary_character"]
         fams = []
         for field, value in (fields or {}).items():
             values = value if isinstance(value, list) else [value]
             for v in values:
                 name = normalize_family(str(v))
-                if not name or len(name) < 3:
+                if not name or len(name) < 3 or name in JUNK_VALUES:
+                    continue
+                if field == "text_presence":
                     continue
                 kind = kind_of.get(field, "other")
                 if kind not in FAMILY_KINDS:
@@ -654,7 +686,11 @@ def derive_families(collection, log=print):
                 fams.append({"family": name, "kind": kind,
                              "confidence": 0.85,
                              "provenance": {
-                                 "via": "description-extraction",
+                                 "via": ("v2-identity-evidence"
+                                         if field in (fields.get(
+                                             "_identity_evidence")
+                                             or [])
+                                         else "description-extraction"),
                                  "field": field,
                                  "date": datetime.now(
                                      timezone.utc).isoformat()}})
@@ -697,16 +733,18 @@ def pattern_pass(collection, model="gemini-3.5-flash-lite", log=print):
                   for i in range(0, len(lines), 400)]
         route = f"hierarchical {len(chunks)} chunks"
     log(f"pattern route: {route}")
-    slot = 0
-    for ci, chunk in enumerate(chunks):
+    def work(args):
+        ci, chunk = args
         try:
-            text, slot = text_call(
-                pool, slot, model, PATTERN_PROMPT + "\n\n" + chunk)
-            reports.append(parse_json_obj(text) or
-                           {"raw": text[:2000]})
+            text, _ = text_call(pool, ci, model,
+                                PATTERN_PROMPT + "\n\n" + chunk)
+            return ci, parse_json_obj(text) or {"raw": text[:2000]}
         except Exception as e:
-            reports.append({"error": str(e)[:300], "chunk": ci})
             log(f"pattern chunk {ci} failed: {str(e)[:120]}")
+            return ci, {"error": str(e)[:300], "chunk": ci}
+    with ThreadPoolExecutor(max_workers=len(pool)) as ex:
+        reports = [r for _, r in sorted(ex.map(
+            work, list(enumerate(chunks))))]
     out = {"route": route, "est_tokens": tokens,
            "descriptions": len(descs), "model": model,
            "date": datetime.now(timezone.utc).isoformat(),
@@ -776,6 +814,29 @@ def digest(collection, log=print):
                      f"characters: {d['characters']}; "
                      f"quality: {d['quality']}; "
                      f"salient: {d['salient']}")
+    # description vs v2 character disagreements
+    idir = collection / "grouping" / "identity"
+    disagreements = []
+    if idir.exists():
+        for fp in idir.glob("*.json"):
+            try:
+                doc = json.loads(fp.read_text())
+            except Exception:
+                continue
+            v2c = normalize_family(
+                doc.get("identity", {}).get("character", ""))
+            d = descs.get(doc["id"])
+            if not d or not v2c:
+                continue
+            dc = [normalize_family(c) for c in d["characters"]]
+            if dc and v2c not in dc and not any(
+                    v2c in c or c in v2c for c in dc):
+                disagreements.append(
+                    f"- {doc['id']}: description {d['characters']} "
+                    f"vs v2 '{v2c}'")
+    lines += ["", "## character disagreements (description vs v2)",
+              f"{len(disagreements)} flagged for oz ratification"]
+    lines += disagreements[:60]
     lines += ["", "## tacitus pattern pass",
               "(tacitus: read sample+stats above, write own family "
               "proposals here, flag disagreements with model "
