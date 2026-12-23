@@ -126,4 +126,39 @@ check("multi-membership families: primary dedupe + family scoring", () => {
   assert.ok(ids.indexOf("2") > ids.indexOf("3") || ids.length < 3);
 });
 
+check("derived retrieval labels: precedence + situation scoring", () => {
+  const entries = core.normalizeCatalog([
+    { id: "1", functions: ["agree"], register: "wholesome",
+      classification: {
+        suggested: { functions: ["agree"] },
+        v2: { suggested: { functions: ["mock"] } },
+        derived: { suggested: {
+          functions: ["callout"], register: "deadpan",
+          situations: ["someone-lying"], keywords: ["caught"] } } } },
+    { id: "2", classification: {
+        corrected: { functions: ["concede"] },
+        derived: { suggested: { functions: ["callout"] } } } },
+    { id: "3", keywords: ["lying"] }], "collection");
+  assert.deepStrictEqual(entries[0].functions, ["callout"]);
+  assert.strictEqual(entries[0].register, "deadpan");
+  assert.deepStrictEqual(entries[0].situations, ["someone-lying"]);
+  assert.deepStrictEqual(entries[1].functions, ["concede"]);
+  const ranked = core.rankCandidates(entries,
+    { context: "he is lying to my face" }, {});
+  assert.strictEqual(ranked[0].archetype.id, "1");
+  assert.ok(ranked[0].why.some((w) => w.indexOf("situation:") === 0));
+});
+
+check("semantic scores apply when present, absent degrades clean", () => {
+  const entries = core.normalizeCatalog([
+    { id: "1", keywords: ["cat"] },
+    { id: "2", keywords: ["dog"] }], "collection");
+  const plain = core.rankCandidates(entries, { context: "cat" }, {});
+  assert.strictEqual(plain[0].archetype.id, "1");
+  const sem = core.rankCandidates(entries,
+    { context: "cat", semantic: { "2": 0.9 } }, {});
+  assert.strictEqual(sem[0].archetype.id, "2");
+  assert.ok(sem[0].why.some((w) => w.indexOf("semantic") === 0));
+});
+
 console.log(passed + " tiered-catalog checks passed");

@@ -132,8 +132,12 @@
     var cls = raw.classification || {};
     var v2 = (cls.v2 && cls.v2.suggested) || {};
     var corrected = cls.corrected || {};
+    // retrieval labels derived from descriptions (oz dec 23):
+    // corrected > derived > v2 > v1.
+    var derived = (cls.derived && cls.derived.suggested) || {};
     function pick(field) {
       if (present(corrected[field])) return corrected[field];
+      if (present(derived[field])) return derived[field];
       if (present(v2[field])) return v2[field];
       if (present(raw[field])) return raw[field];
       if (cls.suggested && present(cls.suggested[field])) {
@@ -160,6 +164,7 @@
       target: pick("target") || null,
       intensity: present(pick("intensity")) ? pick("intensity") : null,
       keywords: pick("keywords") || [],
+      situations: pick("situations") || raw.situations || [],
       visible_text: pick("visible_text") || "",
       slots: raw.slots || [],
       slotPreset: raw.slotPreset || null,
@@ -170,7 +175,9 @@
       archetypeFamily: family,
       families: families,
       primaryFamily: primaryFamily,
-      description: desc ? (desc.description || null) : null,
+      description: desc ? (desc.description || null)
+        : (typeof raw.description === "string"
+           ? raw.description : null),
       characters: desc && desc.characters ? desc.characters : [],
       ratified: !!cls.ratified,
       confidence: present(pick("confidence")) ? pick("confidence") : null,
@@ -269,6 +276,42 @@
         context.indexOf(String(a.visible_text).toLowerCase()) >= 0 &&
         a.visible_text.length >= 4) {
       score += 2; why.push("visible text match");
+    }
+    // situational tags (when you'd send it): tag words in context
+    var ctxTokens = {};
+    tokenize(opts.context).forEach(function (t) {
+      if (t.length > 2) ctxTokens[t] = true;
+    });
+    var sitHits = (a.situations || []).filter(function (s) {
+      return String(s).split("-").some(function (w) {
+        return w.length > 2 && ctxTokens[w];
+      });
+    });
+    if (sitHits.length) {
+      score += Math.min(6, sitHits.length * 2.5);
+      why.push("situation: " + sitHits.join(", "));
+    }
+    // description token overlap: the rich source, capped so it
+    // breaks ties rather than drowning label signals.
+    if (a.description) {
+      var seen = {}, overlap = 0;
+      tokenize(a.description).forEach(function (t) {
+        if (t.length > 3 && ctxTokens[t] && !seen[t]) {
+          seen[t] = true; overlap += 1;
+        }
+      });
+      if (overlap) {
+        score += Math.min(4, overlap * 0.8);
+        why.push("description match ×" + overlap);
+      }
+    }
+    // semantic similarity when an embedding index + query vector
+    // are reachable (opts.semantic: {id: cosine}); absent = the
+    // label/heuristic path above carries it (agnostic principle).
+    if (opts.semantic && opts.semantic[a.id] != null) {
+      var sim = opts.semantic[a.id];
+      score += sim * 10;
+      why.push("semantic " + sim.toFixed(2));
     }
     if (opts.intent && (a.functions || []).indexOf(opts.intent) >= 0) {
       score += 4; why.push("function: " + opts.intent);
