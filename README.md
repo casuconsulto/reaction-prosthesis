@@ -144,6 +144,35 @@ label rerank; the app scores situational tags + description
 overlap when the collection tier is loaded and applies semantic
 scores when an index is reachable, degrading per signal otherwise.
 
+## family enrichment + template family
+
+```
+tools/enrich match --collection ~/workspace/reaction-prosthesis-collection
+tools/enrich apply --collection ~/workspace/reaction-prosthesis-collection
+```
+
+the top ~40 families carry curated external-reference records
+(`data/family-enrichment.json`: canonical name, origin/year,
+template slots, known variants/subtypes, typical function/register,
+related families, reference urls — own-words summaries from know
+your meme and reputable sources, no copied text or images).
+members are matched to known subtypes from their descriptions
+(model-matched with provenance + confidence; cue-match fallback);
+members that fit no known variant stay `variant-unknown`, never
+forced. known variants with no members land in the collection's
+`acquisition-wishlist.json` — a list, not a download; acquiring is
+a human call. family records in `families.json` gain origin,
+variants with member ids, template slots, and references; catalog
+entries gain `subtypes[]`, and candidate why-this surfaces the
+subtype. groups/digest regenerate via `tools/describe`.
+
+template-capable images are their own wide family (`template`):
+canonical macros plus near-templates (reaction faces with caption
+space, blank canvases, exploitable stills), each confidence-labeled
+with normalized slot geometry (top/bottom text, panels, labels,
+speech bubble, card frame...) that the app turns into real text
+slots for arbitrary text.
+
 ## run
 
 any static server over this directory:
@@ -202,6 +231,7 @@ conclusion.
 - `tools/group` — per-image identity, family verification, merge.
 - `tools/describe` — description-first pipeline (stage 1 descriptions, stage 2 taxonomy).
 - `tools/retrieve` — retrieval labels + embedding index + context query/eval.
+- `tools/enrich` + `data/family-enrichment.json` — external-reference family enrichment, subtype matching, wide template family.
 - `tools/corrections` — ratify/groups capture pages + apply.
 - `server/dev-server.py` — tiny static dev server.
 - `scripts/` — static-fallback builder, catalog/asset generators.

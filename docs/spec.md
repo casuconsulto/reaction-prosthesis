@@ -375,3 +375,41 @@ color alone, center detail uncovered where avoidable. retrieval:
 labels/situations + description scoring, semantic when an endpoint
 is reachable; speaker consistency, register continuity, repetition
 penalty and deliberate callbacks retained.
+
+## slice: external-reference enrichment + wide template family (oz dec 23 2026)
+
+oz 17:37 cst: fill the system out with different types of each
+family using something like know your meme. oz 17:38 cst: template
+images should be their own family, ideally a wide one, usable for
+arbitrary text.
+
+top ~40 families by size/usefulness across character/format/source
+researched on know your meme + reputable sources; curated
+own-words records in `data/family-enrichment.json` (canonical name,
+origin/source, year, template structure/slots, known
+variants/subtypes with match cues, typical function/register,
+related families, reference urls; no copied text/images).
+`tools/enrich match` model-matches members to known subtypes from
+description text (batch, resumable, provenance + confidence;
+generic character presence is not enough); `tools/enrich apply`
+falls back to cue matching only where no model verdict exists,
+labels unmatched members `variant-unknown` rather than forcing,
+writes enriched family records (origin, variants[] with member
+ids, template slots, references[]) into `families.json`, subtype
+overlay onto catalog entries (variants inherit canonical), and
+`acquisition-wishlist.json` for known variants with no members —
+list only, no scraping/downloading without oz's call. app
+candidate why-this surfaces subtype; context naming a subtype
+scores. groups/digest regenerated; describe merge preserves
+enrichment fields and the derived template family.
+
+template family: derived across the corpus (v1 labeled only 29
+template; undercounted), wide by design — canonical macros,
+two/multi-panel, speech-bubble, label/chart diagrams, sign-choice,
+card-frame, screenshot-subtitle, plus near-templates
+(reaction-face-caption, blank-canvas, exploitable-still) labeled
+by confidence from cue scoring over descriptions/kind/families.
+slot geometry normalized 0-1 per subtype; app converts to real
+text slots for arbitrary text, template intent in context scores
+template candidates. know-your-meme bottom-text + image-macro
+structure inform slot shapes.
