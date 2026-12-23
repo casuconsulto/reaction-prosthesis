@@ -46,8 +46,14 @@ labels, and do not decide what the image is "for". Just say what is
 there, thoroughly enough that someone who cannot see it could
 reconstruct it and later group it with similar images.
 
-Cover: who/what is depicted (character or person identity if you
-recognize them, and how confident you are), action and expression,
+Cover: who/what is depicted. Character identification is
+perception, not taxonomy: if a person, character, streamer,
+franchise, or meme figure is recognizable, NAME them in the
+description and in characters (e.g. a named streamer, an anime
+character, a cartoon face). If unsure, give your best candidate
+with uncertainty noted ("possibly X") rather than omitting; never
+invent a name you do not actually recognize. Empty characters
+means genuinely nobody recognizable, not "did not try". action and expression,
 composition and layout (panels, crops, framing, where text sits),
 ALL visible text transcribed verbatim, style and medium (photo,
 drawing, screenshot, render, collage), image quality in concrete
@@ -191,14 +197,22 @@ def canonical_entries(collection):
             if a.get("is_canonical")]
 
 
-def describe_one(pool, slot, collection, entry, model, out_dir):
+MODELS_FALLBACK = ["gemini-3.1-flash-lite", "gemini-3-flash-preview",
+                   "gemini-3.5-flash-lite", "gemini-3.5-flash"]
+
+
+def describe_one(pool, slot, collection, entry, model, out_dir,
+                 attempt=0):
     path = Path(collection) / entry["image"]
     mime = "image/png" if path.suffix == ".png" else "image/jpeg"
     parts = [{"text": DESCRIBE_PROMPT},
              {"inline_data": {"mime_type": mime,
                               "data": base64.b64encode(
                                   path.read_bytes()).decode()}}]
-    text, usage = pool.call(slot, model, parts)
+    models = [model] + [m for m in MODELS_FALLBACK if m != model]
+    use_model = models[min(attempt, len(models) - 1)]
+    text, usage = pool.call(slot, use_model, parts)
+    model = use_model
     parsed = parse_description(text)
     if parsed is None:
         raise RuntimeError(f"unparseable description: {text[:160]!r}")
@@ -246,7 +260,8 @@ def describe_pass(collection, model="gemini-3.5-flash-lite", limit=None,
                     return
                 entry = queue.pop(0)
             try:
-                describe_one(pool, slot, collection, entry, model, out)
+                describe_one(pool, slot, collection, entry, model, out,
+                             attempt=attempts[entry["id"]])
                 with lock:
                     done += 1
                     if done % 50 == 0:
