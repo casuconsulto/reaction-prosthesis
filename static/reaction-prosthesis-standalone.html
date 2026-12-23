@@ -212,6 +212,12 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
           <option value="template">template slots filled with beat text</option>
         </select>
       </label>
+      <label class="field"><span>silence</span>
+        <select id="chat-silence">
+          <option value="replace">replace every beat</option>
+          <option value="allow">allow silence on low-salience beats</option>
+        </select>
+      </label>
       <label class="field"><span>original text in thread</span>
         <select id="chat-show-original">
           <option value="hide">hidden — image replaces it</option>
@@ -257,7 +263,7 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
 </main>
 
 <footer>
-  <p>seed panels are original abstract compositions of each archetype's grammar — no scraped meme art. your collection replaces them via import. scoring is a transparent heuristic; every candidate shows its reasons.</p>
+  <p>the collection tier loads by default on dev; seed panels (original abstract compositions) are fallback only when it's unreachable. scoring is a transparent heuristic; every candidate shows its reasons.</p>
 </footer>
 
 <script>
@@ -2860,8 +2866,14 @@ window.RP_CATALOG = {
   // alternating person 1 / person 2 (parse preview is editable).
   var SYSTEM_LINE = /^(messages (and calls )?are end-to-end encrypted|.*\b(joined|left|added|removed|created the group|changed the subject)\b.*|this message was deleted|you deleted this message|<media omitted>|image omitted|sticker omitted)$/i;
   function speakerOk(name) {
-    return name && name.length <= 40 && !/[.!?;,]/.test(name) &&
-      name.split(/\s+/).length <= 4;
+    // display names carry periods and titles ("Ms. Reginald P.
+    // Roopzington II", oz dec 23 phone eyeball rendered unknown):
+    // allow abbreviation periods, up to 6 words / 60 chars. a
+    // sentence before a colon still fails on commas/semicolons/
+    // terminal punctuation or word count.
+    return name && name.length <= 60 && !/[!?;,]/.test(name) &&
+      !/\.\s+[a-z]/.test(name) &&
+      name.split(/\s+/).length <= 6;
   }
   function parseLog(text) {
     var lines = String(text || "").split(/\r?\n/);
@@ -2873,7 +2885,7 @@ window.RP_CATALOG = {
       if (SYSTEM_LINE.test(line)) return;
       var m;
       // whatsapp bracketed: [12/23/26, 5:37:12 PM] name: text
-      m = line.match(/^\[([^\]]+)\]\s*([^:]{1,40}):\s+(.+)$/);
+      m = line.match(/^\[([^\]]+)\]\s*([^:]{1,60}):\s+(.+)$/);
       if (m && speakerOk(m[2].trim())) {
         headerSpeaker = null;
         turns.push({ speaker: m[2].trim(), text: m[3].trim(),
@@ -2881,7 +2893,7 @@ window.RP_CATALOG = {
         return;
       }
       // whatsapp dashed: 12/23/26, 17:37 - name: text
-      m = line.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4},?\s+[\d:apmAPM ]+?)\s+-\s+([^:]{1,40}):\s+(.+)$/);
+      m = line.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4},?\s+[\d:apmAPM ]+?)\s+-\s+([^:]{1,60}):\s+(.+)$/);
       if (m && speakerOk(m[2].trim())) {
         headerSpeaker = null;
         turns.push({ speaker: m[2].trim(), text: m[3].trim(),
@@ -2889,7 +2901,7 @@ window.RP_CATALOG = {
         return;
       }
       // discord header: name — Today at 5:37 PM / name — 12/23/2026
-      m = line.match(/^(.{1,40}?)\s+[—–-]\s+(today|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4})\b.*$/i);
+      m = line.match(/^(.{1,60}?)\s+[—–-]\s+(today|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4})\b.*$/i);
       if (m && speakerOk(m[1].trim()) && !/:/.test(m[1])) {
         headerSpeaker = m[1].trim();
         return;
@@ -2897,8 +2909,8 @@ window.RP_CATALOG = {
       // [12:03] name: text / 12:03 name: text / name: text
       var stripped = line
         .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\]\s*/i, "")
-        .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+(?=[^:]{1,40}:)/, "");
-      m = stripped.match(/^([^:]{1,40}):\s+(.+)$/);
+        .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+(?=[^:]{1,60}:)/, "");
+      m = stripped.match(/^([^:]{1,60}):\s+(.+)$/);
       if (m && speakerOk(m[1].trim())) {
         headerSpeaker = null;
         turns.push({ speaker: m[1].trim(),
@@ -3163,9 +3175,22 @@ window.RP_CATALOG = {
     opts = opts || {};
     var score = 0, why = [];
     var context = " " + String(opts.context || "").toLowerCase() + " ";
+    // phrase match on word boundaries: keyword "me" must not
+    // fire inside "welcome" (oz fixture dec 23).
+    function containsPhrase(phrase) {
+      var p = String(phrase || "").toLowerCase().trim();
+      if (!p) return false;
+      var i = context.indexOf(p);
+      while (i >= 0) {
+        var before = context.charAt(i - 1), after = context.charAt(i + p.length);
+        if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+        i = context.indexOf(p, i + 1);
+      }
+      return false;
+    }
     var hits = [];
     (a.keywords || []).forEach(function (kw) {
-      if (context.indexOf(kw.toLowerCase()) >= 0) hits.push(kw);
+      if (containsPhrase(kw)) hits.push(kw);
     });
     if (hits.length) {
       score += hits.length * 2;
@@ -3178,14 +3203,14 @@ window.RP_CATALOG = {
       famNames.push(a.archetypeFamily.name);
     }
     var famHit = famNames.filter(function (n) {
-      return context.indexOf(String(n).toLowerCase()) >= 0;
+      return containsPhrase(n);
     })[0];
     if (famHit) {
       score += 3; why.push("family: " + famHit);
     }
     var subHit = (a.subtypes || []).filter(function (s) {
       return s && s.subtype && s.subtype !== "variant-unknown" &&
-        context.indexOf(String(s.subtype).toLowerCase()) >= 0;
+        containsPhrase(s.subtype);
     })[0];
     if (subHit) {
       score += 3;
@@ -3204,13 +3229,13 @@ window.RP_CATALOG = {
       why.push("template: " + a.template.subtype);
     }
     var charHit = (a.characters || []).filter(function (n) {
-      return n && context.indexOf(String(n).toLowerCase()) >= 0;
+      return n && containsPhrase(n);
     })[0];
     if (charHit) {
       score += 3; why.push("character: " + charHit);
     }
     if (a.visible_text &&
-        context.indexOf(String(a.visible_text).toLowerCase()) >= 0 &&
+        containsPhrase(a.visible_text) &&
         a.visible_text.length >= 4) {
       score += 2; why.push("visible text match");
     }
@@ -3361,7 +3386,10 @@ window.RP_CATALOG = {
     return expanded.map(function (beat) {
       var sal = salience(beat, catalog);
       if (beat.partCount > 1) sal.silent = false;
-      if (sal.silent && !opts.forceAll) {
+      // oz dec 23: each beat replaced by default; silence is
+      // opt-in (opts.allowSilence), never the surprise. salience
+      // still computed and shown when silence is chosen.
+      if (sal.silent && opts.allowSilence && !opts.forceAll) {
         return { beat: beat, silent: true, salience: sal,
                  candidates: [], chosen: null };
       }
@@ -3743,18 +3771,41 @@ window.RP_CATALOG = {
   // collection merged when reachable, families/corrections overlay
   // when present. re-merging mid-session never touches corrections
   // or imported images; partial entries are first-class.
+  // collection tier is the pool when reachable (oz dec 23: seed
+  // abstract panels are fallback only, never competition for real
+  // images). unreachable collection degrades to seed + imported.
   function catalog() {
+    if (remoteCatalog.length) {
+      return core.mergeCatalogs(
+        core.normalizeCatalog(remoteCatalog, "collection"),
+        core.normalizeCatalog(imported, "imported"));
+    }
     return core.mergeCatalogs(
       core.normalizeCatalog(seedCatalog, "seed"),
-      core.normalizeCatalog(remoteCatalog, "collection"),
       core.normalizeCatalog(imported, "imported"));
   }
   function catalogStatus() {
-    return seedCatalog.length + " seed archetypes" +
-      (remoteCatalog.length
-        ? " + " + remoteCatalog.length + " collection entries" : "") +
+    if (remoteCatalog.length) {
+      return "collection tier active: " + remoteCatalog.length +
+        " real images" +
+        (imported.length ? " + " + imported.length + " imported" : "") +
+        " loaded.";
+    }
+    return "seed fallback tier: " + seedCatalog.length +
+      " abstract archetypes" +
       (imported.length ? " + " + imported.length + " imported" : "") +
-      " loaded.";
+      " loaded (collection unreachable).";
+  }
+  function loadDefaultCollection() {
+    return fetch("/collection/catalog.json").then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).then(function (payload) {
+      var incoming = payload.archetypes || payload;
+      if (Array.isArray(incoming) && incoming.length) {
+        remoteCatalog = incoming;
+      }
+    }).catch(function () { /* seed fallback carries it */ });
   }
 
   /* ---------- persistence ---------- */
@@ -4052,7 +4103,8 @@ window.RP_CATALOG = {
     var beats = core.groupBeats(turns);
     chatShowOriginal = $("#chat-show-original").value === "show";
     chatAssigned = core.assignBeats(beats, catalog(), corrections, {
-      preferTemplates: $("#chat-overlay").value === "template"
+      preferTemplates: $("#chat-overlay").value === "template",
+      allowSilence: $("#chat-silence").value === "allow"
     });
     chatAssigned.forEach(function (entry) {
       entry.pick = 0;
@@ -4266,7 +4318,7 @@ window.RP_CATALOG = {
       "border-radius:14px;padding:12px}" +
       ".said,.meta,.silence{color:#9fb0c0;font-size:.9rem}" +
       "</style></head><body><h1>reaction storyboard</h1>" +
-      body + "<!-- static fallback built 2026-12-23T23:46:07.810Z from commit 8da3d30 -->
+      body + "<!-- static fallback built 2026-12-23T23:50:32.385Z from commit 7497ae7 -->
 </body></html>";
     download(new Blob([html], { type: "text/html" }),
       "reaction-storyboard.html");
@@ -4694,6 +4746,8 @@ window.RP_CATALOG = {
             .then(function (r) { return r.json(); }); });
     catalogReady.then(function (data) {
       seedCatalog = data.archetypes || data;
+      return loadDefaultCollection();
+    }).then(function () {
       return idbAll();
     }).then(function (stored) {
       imported = stored;

@@ -103,10 +103,14 @@ test("salience: logistics beats are silent, charged beats are not", () => {
   assert.strictEqual(core.salience(beats[2], catalog).silent, true);
 });
 
-test("assignment: silence is valid and explained", () => {
+test("assignment: silence is opt-in, valid and explained", () => {
   const beats = core.groupBeats(core.parseLog(
     "oz: ok\ntacitus: wow, the plan actually worked, amazing!"));
-  const assigned = core.assignBeats(beats, catalog, {});
+  // default (oz dec 23): every beat replaced, even "ok"
+  const dflt = core.assignBeats(beats, catalog, {});
+  assert.ok(dflt.every(e => !e.silent && e.chosen));
+  const assigned = core.assignBeats(beats, catalog, {},
+    { allowSilence: true });
   assert.strictEqual(assigned[0].silent, true);
   assert.strictEqual(assigned[0].chosen, null);
   assert.ok(assigned[0].salience.reasons.length > 0);
@@ -263,7 +267,8 @@ test("demo fixture: paste conversation, beats replaced, long beat splits", () =>
   const parts = assigned.filter(e => e.beat.partCount > 1);
   assert.ok(parts.length >= 2);
   assert.ok(parts.every(e => !e.silent && e.chosen));
-  assert.ok(assigned.some(e => e.silent), "ok stays silent");
+  assert.ok(assigned.every(e => !e.silent),
+    "default replaces every beat, ok included");
   for (const e of assigned.filter(x => !x.silent)) {
     assert.ok(e.candidates.length >= 3);
     assert.ok(e.candidates[0].why.length >= 0);
@@ -298,4 +303,47 @@ test("assignment: template candidates boosted for text-carrying beats", () => {
   assert.ok(assigned[0].candidates[0].why
     .some(w => w.includes("template:")),
     assigned[0].candidates[0].why.join(" | "));
+});
+
+test("oz fixture dec 23: dotted display name parses, no silence", () => {
+  const log = [
+    "ozmos->[343]: oh no",
+    "cosmic: Wlelcome @ai realone",
+    "ozmos->[343]: wlelcome!",
+    "Orbit: Anyone wanna buy beats for 30 each exclusive?",
+    "53TH: No",
+    "Ms. Reginald P. Roopzington II: Gang",
+    "Ms. Reginald P. Roopzington II: What type beat?",
+    "Orbit: Rage and ethereal",
+    "ozmos->[343]: how about 33 each"
+  ].join("\n");
+  const turns = core.parseLog(log);
+  assert.ok(turns.every(t => t.speaker !== "unknown"),
+    turns.map(t => t.speaker).join(", "));
+  assert.strictEqual(turns[5].speaker, "Ms. Reginald P. Roopzington II");
+  const beats = core.groupBeats(turns);
+  assert.strictEqual(beats.length, 8);
+  const assigned = core.assignBeats(beats, catalog, {});
+  assert.ok(assigned.every(e => !e.silent && e.chosen),
+    "every beat replaced by default");
+});
+
+test("collection tier: real images when published catalog present", () => {
+  const p = path.join(__dirname, "..", "collection", "catalog.json");
+  if (!fs.existsSync(p)) return; // gitignored tier, dev-only
+  const entries = JSON.parse(fs.readFileSync(p, "utf8")).archetypes;
+  assert.ok(entries.length > 3000, "entries " + entries.length);
+  assert.ok(entries.every(e => e.image &&
+    e.image.startsWith("/collection/thumbs/")));
+  const pool = core.normalizeCatalog(entries, "collection");
+  const beats = core.groupBeats(core.parseLog(
+    "53TH: No\nOrbit: Rage and ethereal"));
+  const assigned = core.assignBeats(beats, pool, {});
+  for (const e of assigned) {
+    assert.ok(!e.silent && e.chosen);
+    assert.ok(e.chosen.archetype.imageHref
+      .startsWith("/collection/thumbs/"),
+      e.chosen.archetype.name);
+    assert.ok(e.candidates.length >= 3);
+  }
 });

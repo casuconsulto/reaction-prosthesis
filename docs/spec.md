@@ -413,3 +413,24 @@ slot geometry normalized 0-1 per subtype; app converts to real
 text slots for arbitrary text, template intent in context scores
 template candidates. know-your-meme bottom-text + image-macro
 structure inform slot shapes.
+
+## slice: collection tier by default (oz phone eyeball, 2026-12-23)
+
+chat mode rendered seed abstract panels because the collection
+only loaded via import-tab url. fix: `tools/publish-collection`
+writes a slim catalog (3,602 canonicals, derived labels flattened,
+families/subtypes/template kept, description capped) + thumbs into
+the gitignored `collection/` deploy tier, hosted on dev (oz dec 22:
+collection images hostable on dev). app loads
+`/collection/catalog.json` by default; when reachable it is the
+pool and seed is fallback only; status names the active tier.
+agnostic principle preserved: unreachable collection degrades to
+seed + imported, mid-session url/import merges still work.
+
+parser: display names with abbreviation periods/titles
+("Ms. Reginald P. Roopzington II") parse as speakers (≤6 words,
+≤60 chars, commas/terminal punctuation still reject sentences).
+silence: every beat replaced by default; silence is an opt-in
+toggle, reason shown when used. keyword/family/subtype matching
+is word-boundary phrase matching ("me" no longer fires in
+"welcome").

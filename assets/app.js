@@ -18,18 +18,41 @@
   // collection merged when reachable, families/corrections overlay
   // when present. re-merging mid-session never touches corrections
   // or imported images; partial entries are first-class.
+  // collection tier is the pool when reachable (oz dec 23: seed
+  // abstract panels are fallback only, never competition for real
+  // images). unreachable collection degrades to seed + imported.
   function catalog() {
+    if (remoteCatalog.length) {
+      return core.mergeCatalogs(
+        core.normalizeCatalog(remoteCatalog, "collection"),
+        core.normalizeCatalog(imported, "imported"));
+    }
     return core.mergeCatalogs(
       core.normalizeCatalog(seedCatalog, "seed"),
-      core.normalizeCatalog(remoteCatalog, "collection"),
       core.normalizeCatalog(imported, "imported"));
   }
   function catalogStatus() {
-    return seedCatalog.length + " seed archetypes" +
-      (remoteCatalog.length
-        ? " + " + remoteCatalog.length + " collection entries" : "") +
+    if (remoteCatalog.length) {
+      return "collection tier active: " + remoteCatalog.length +
+        " real images" +
+        (imported.length ? " + " + imported.length + " imported" : "") +
+        " loaded.";
+    }
+    return "seed fallback tier: " + seedCatalog.length +
+      " abstract archetypes" +
       (imported.length ? " + " + imported.length + " imported" : "") +
-      " loaded.";
+      " loaded (collection unreachable).";
+  }
+  function loadDefaultCollection() {
+    return fetch("/collection/catalog.json").then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).then(function (payload) {
+      var incoming = payload.archetypes || payload;
+      if (Array.isArray(incoming) && incoming.length) {
+        remoteCatalog = incoming;
+      }
+    }).catch(function () { /* seed fallback carries it */ });
   }
 
   /* ---------- persistence ---------- */
@@ -327,7 +350,8 @@
     var beats = core.groupBeats(turns);
     chatShowOriginal = $("#chat-show-original").value === "show";
     chatAssigned = core.assignBeats(beats, catalog(), corrections, {
-      preferTemplates: $("#chat-overlay").value === "template"
+      preferTemplates: $("#chat-overlay").value === "template",
+      allowSilence: $("#chat-silence").value === "allow"
     });
     chatAssigned.forEach(function (entry) {
       entry.pick = 0;
@@ -968,6 +992,8 @@
             .then(function (r) { return r.json(); }); });
     catalogReady.then(function (data) {
       seedCatalog = data.archetypes || data;
+      return loadDefaultCollection();
+    }).then(function () {
       return idbAll();
     }).then(function (stored) {
       imported = stored;

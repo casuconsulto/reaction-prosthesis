@@ -39,8 +39,14 @@
   // alternating person 1 / person 2 (parse preview is editable).
   var SYSTEM_LINE = /^(messages (and calls )?are end-to-end encrypted|.*\b(joined|left|added|removed|created the group|changed the subject)\b.*|this message was deleted|you deleted this message|<media omitted>|image omitted|sticker omitted)$/i;
   function speakerOk(name) {
-    return name && name.length <= 40 && !/[.!?;,]/.test(name) &&
-      name.split(/\s+/).length <= 4;
+    // display names carry periods and titles ("Ms. Reginald P.
+    // Roopzington II", oz dec 23 phone eyeball rendered unknown):
+    // allow abbreviation periods, up to 6 words / 60 chars. a
+    // sentence before a colon still fails on commas/semicolons/
+    // terminal punctuation or word count.
+    return name && name.length <= 60 && !/[!?;,]/.test(name) &&
+      !/\.\s+[a-z]/.test(name) &&
+      name.split(/\s+/).length <= 6;
   }
   function parseLog(text) {
     var lines = String(text || "").split(/\r?\n/);
@@ -52,7 +58,7 @@
       if (SYSTEM_LINE.test(line)) return;
       var m;
       // whatsapp bracketed: [12/23/26, 5:37:12 PM] name: text
-      m = line.match(/^\[([^\]]+)\]\s*([^:]{1,40}):\s+(.+)$/);
+      m = line.match(/^\[([^\]]+)\]\s*([^:]{1,60}):\s+(.+)$/);
       if (m && speakerOk(m[2].trim())) {
         headerSpeaker = null;
         turns.push({ speaker: m[2].trim(), text: m[3].trim(),
@@ -60,7 +66,7 @@
         return;
       }
       // whatsapp dashed: 12/23/26, 17:37 - name: text
-      m = line.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4},?\s+[\d:apmAPM ]+?)\s+-\s+([^:]{1,40}):\s+(.+)$/);
+      m = line.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4},?\s+[\d:apmAPM ]+?)\s+-\s+([^:]{1,60}):\s+(.+)$/);
       if (m && speakerOk(m[2].trim())) {
         headerSpeaker = null;
         turns.push({ speaker: m[2].trim(), text: m[3].trim(),
@@ -68,7 +74,7 @@
         return;
       }
       // discord header: name — Today at 5:37 PM / name — 12/23/2026
-      m = line.match(/^(.{1,40}?)\s+[—–-]\s+(today|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4})\b.*$/i);
+      m = line.match(/^(.{1,60}?)\s+[—–-]\s+(today|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4})\b.*$/i);
       if (m && speakerOk(m[1].trim()) && !/:/.test(m[1])) {
         headerSpeaker = m[1].trim();
         return;
@@ -76,8 +82,8 @@
       // [12:03] name: text / 12:03 name: text / name: text
       var stripped = line
         .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\]\s*/i, "")
-        .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+(?=[^:]{1,40}:)/, "");
-      m = stripped.match(/^([^:]{1,40}):\s+(.+)$/);
+        .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+(?=[^:]{1,60}:)/, "");
+      m = stripped.match(/^([^:]{1,60}):\s+(.+)$/);
       if (m && speakerOk(m[1].trim())) {
         headerSpeaker = null;
         turns.push({ speaker: m[1].trim(),
@@ -342,9 +348,22 @@
     opts = opts || {};
     var score = 0, why = [];
     var context = " " + String(opts.context || "").toLowerCase() + " ";
+    // phrase match on word boundaries: keyword "me" must not
+    // fire inside "welcome" (oz fixture dec 23).
+    function containsPhrase(phrase) {
+      var p = String(phrase || "").toLowerCase().trim();
+      if (!p) return false;
+      var i = context.indexOf(p);
+      while (i >= 0) {
+        var before = context.charAt(i - 1), after = context.charAt(i + p.length);
+        if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+        i = context.indexOf(p, i + 1);
+      }
+      return false;
+    }
     var hits = [];
     (a.keywords || []).forEach(function (kw) {
-      if (context.indexOf(kw.toLowerCase()) >= 0) hits.push(kw);
+      if (containsPhrase(kw)) hits.push(kw);
     });
     if (hits.length) {
       score += hits.length * 2;
@@ -357,14 +376,14 @@
       famNames.push(a.archetypeFamily.name);
     }
     var famHit = famNames.filter(function (n) {
-      return context.indexOf(String(n).toLowerCase()) >= 0;
+      return containsPhrase(n);
     })[0];
     if (famHit) {
       score += 3; why.push("family: " + famHit);
     }
     var subHit = (a.subtypes || []).filter(function (s) {
       return s && s.subtype && s.subtype !== "variant-unknown" &&
-        context.indexOf(String(s.subtype).toLowerCase()) >= 0;
+        containsPhrase(s.subtype);
     })[0];
     if (subHit) {
       score += 3;
@@ -383,13 +402,13 @@
       why.push("template: " + a.template.subtype);
     }
     var charHit = (a.characters || []).filter(function (n) {
-      return n && context.indexOf(String(n).toLowerCase()) >= 0;
+      return n && containsPhrase(n);
     })[0];
     if (charHit) {
       score += 3; why.push("character: " + charHit);
     }
     if (a.visible_text &&
-        context.indexOf(String(a.visible_text).toLowerCase()) >= 0 &&
+        containsPhrase(a.visible_text) &&
         a.visible_text.length >= 4) {
       score += 2; why.push("visible text match");
     }
@@ -540,7 +559,10 @@
     return expanded.map(function (beat) {
       var sal = salience(beat, catalog);
       if (beat.partCount > 1) sal.silent = false;
-      if (sal.silent && !opts.forceAll) {
+      // oz dec 23: each beat replaced by default; silence is
+      // opt-in (opts.allowSilence), never the surprise. salience
+      // still computed and shown when silence is chosen.
+      if (sal.silent && opts.allowSilence && !opts.forceAll) {
         return { beat: beat, silent: true, salience: sal,
                  candidates: [], chosen: null };
       }

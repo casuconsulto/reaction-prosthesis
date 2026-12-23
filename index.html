@@ -83,6 +83,12 @@
           <option value="template">template slots filled with beat text</option>
         </select>
       </label>
+      <label class="field"><span>silence</span>
+        <select id="chat-silence">
+          <option value="replace">replace every beat</option>
+          <option value="allow">allow silence on low-salience beats</option>
+        </select>
+      </label>
       <label class="field"><span>original text in thread</span>
         <select id="chat-show-original">
           <option value="hide">hidden — image replaces it</option>
@@ -128,7 +134,7 @@
 </main>
 
 <footer>
-  <p>seed panels are original abstract compositions of each archetype's grammar — no scraped meme art. your collection replaces them via import. scoring is a transparent heuristic; every candidate shows its reasons.</p>
+  <p>the collection tier loads by default on dev; seed panels (original abstract compositions) are fallback only when it's unreachable. scoring is a transparent heuristic; every candidate shows its reasons.</p>
 </footer>
 
 <script src="/assets/core.js"></script>
