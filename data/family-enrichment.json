@@ -1,0 +1,3585 @@
+{
+ "version": 1,
+ "note": "curated summaries in own words from know your meme and reputable sources; urls cited per family; no copied text or images",
+ "families": [
+  {
+   "family": "doge",
+   "canonical_name": "Doge",
+   "origin": {
+    "source": "Kabosu photo by Atsuko Sato; Tumblr/Reddit/4chan format",
+    "year": 2013,
+    "summary": "Shiba Inu surrounded by fragmented colored thoughts; later surreal comics and decline comparisons."
+   },
+   "template_slots": [
+    "dog image",
+    "scattered phrases",
+    "comparison labels"
+   ],
+   "variants": [
+    {
+     "name": "Classic Doge",
+     "description": "Sideways-glancing Shiba with bent-grammar phrases floating around.",
+     "match_cues": [
+      "sideways glance",
+      "Comic Sans",
+      "multicolored text",
+      "much wow"
+     ]
+    },
+    {
+     "name": "Cheems",
+     "description": "Rounder sadder Shiba for weakness or disappointment.",
+     "match_cues": [
+      "Cheems",
+      "sad Shiba Inu",
+      "round face",
+      "cheemsburger"
+     ]
+    },
+    {
+     "name": "Swole Doge vs. Cheems",
+     "description": "Muscular Doge contrasted with timid Cheems, idealized past vs weaker present.",
+     "match_cues": [
+      "muscular Doge",
+      "buff Shiba Inu",
+      "Swole Doge",
+      "then versus now"
+     ]
+    },
+    {
+     "name": "Ironic Doge / Dogelore",
+     "description": "Strange dark narrative Doge comics, often speaking normally.",
+     "match_cues": [
+      "Doge comic",
+      "surreal scenario",
+      "dogelore"
+     ]
+    },
+    {
+     "name": "Liquefied Doge",
+     "description": "Dog warped or morphed into another shape or object.",
+     "match_cues": [
+      "melted Doge",
+      "stretched Shiba Inu",
+      "distorted Kabosu"
+     ]
+    },
+    {
+     "name": "Dogecoin Doge",
+     "description": "Kabosu face as cryptocurrency emblem.",
+     "match_cues": [
+      "Dogecoin",
+      "gold coin with Shiba Inu",
+      "to the moon"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "internal monologue",
+    "comparison"
+   ],
+   "typical_registers": [
+    "wholesome",
+    "silly",
+    "post-ironic",
+    "surreal"
+   ],
+   "related_families": [
+    "cheems",
+    "pepe the frog"
+   ],
+   "references": [
+    "https://knowyourmeme.com/sensitive/memes/doge",
+    "https://en.wikipedia.org/wiki/Doge_%28meme%29",
+    "https://knowyourmeme.com/memes/swole-doge-vs-cheems",
+    "https://knowyourmeme.com/memes/cheems"
+   ]
+  },
+  {
+   "family": "goku",
+   "canonical_name": "Son Goku",
+   "origin": {
+    "source": "Dragon Ball manga by Akira Toriyama",
+    "year": 1984,
+    "summary": "Universal power measure and earnest hero; transformations and versus debates endlessly remixed."
+   },
+   "template_slots": [
+    "opponent",
+    "transformation",
+    "caption"
+   ],
+   "variants": [
+    {
+     "name": "Goku vs. Everyone / Goku Solos",
+     "description": "Hypothetical cross-franchise fights and power-scaling argument.",
+     "match_cues": [
+      "Goku vs",
+      "can he beat Goku",
+      "Goku solos",
+      "power scaling"
+     ]
+    },
+    {
+     "name": "Goku Drip",
+     "description": "Goku in fashionable streetwear, ironic coolness.",
+     "match_cues": [
+      "Goku drip",
+      "Supreme shirt",
+      "streetwear Goku",
+      "hypebeast"
+     ]
+    },
+    {
+     "name": "Hey It's Me Goku",
+     "description": "Edited greeting followed by motivational or absurd speech.",
+     "match_cues": [
+      "Hey it's me Goku",
+      "motivational Goku",
+      "Goku knocking"
+     ]
+    },
+    {
+     "name": "Where's Goku",
+     "description": "Small hidden Goku, red circle highlights a decoy.",
+     "match_cues": [
+      "Where's Goku",
+      "hidden Goku",
+      "red circle"
+     ]
+    },
+    {
+     "name": "No Time for Dat Goku",
+     "description": "Chat screenshot dismissing an urgent appeal.",
+     "match_cues": [
+      "no time for dat",
+      "save this dog gone Earth",
+      "Goku profile picture"
+     ]
+    },
+    {
+     "name": "Prowler Goku / Xenoverse Stare",
+     "description": "Dark still Goku as threatening stare.",
+     "match_cues": [
+      "Prowler Goku",
+      "dark Goku stare",
+      "ominous music"
+     ]
+    },
+    {
+     "name": "Transformation escalation edits",
+     "description": "Successive forms as escalating stages.",
+     "match_cues": [
+      "Goku transformations in sequence",
+      "Super Saiyan forms",
+      "power-up stages"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "versus debate",
+    "power comparison",
+    "reaction"
+   ],
+   "typical_registers": [
+    "earnest",
+    "hyperbolic",
+    "absurdist"
+   ],
+   "related_families": [
+    "vegeta",
+    "dragon ball"
+   ],
+   "references": [
+    "https://KnowYourMeme.com/memes/son-goku",
+    "https://knowyourmeme.com/memes/hey-its-me-goku",
+    "https://knowyourmeme.com/memes/wheres-goku"
+   ]
+  },
+  {
+   "family": "spongebob squarepants",
+   "canonical_name": "SpongeBob SquarePants",
+   "origin": {
+    "source": "Nickelodeon series by Stephen Hillenburg",
+    "year": 1999,
+    "summary": "Exaggerated episode frames as broad emotional vocabulary; each frame has a distinct meaning."
+   },
+   "template_slots": [
+    "episode frame",
+    "caption",
+    "comparison object"
+   ],
+   "variants": [
+    {
+     "name": "Mocking SpongeBob",
+     "description": "Hunched chicken-like pose with alternating-case text, sarcastic repetition.",
+     "match_cues": [
+      "Mocking SpongeBob",
+      "hunched SpongeBob",
+      "alternating caps",
+      "chicken pose"
+     ]
+    },
+    {
+     "name": "Imagination SpongeBob",
+     "description": "Hands spread under a rainbow arc presenting a concept.",
+     "match_cues": [
+      "Imagination SpongeBob",
+      "rainbow between hands",
+      "hands spread apart"
+     ]
+    },
+    {
+     "name": "Ight Imma Head Out",
+     "description": "Rising from a chair to leave an awkward situation.",
+     "match_cues": [
+      "Ight Imma Head Out",
+      "SpongeBob leaving chair",
+      "standing up from armchair"
+     ]
+    },
+    {
+     "name": "Primitive SpongeBob / SpongeGar",
+     "description": "Caveman-like alarmed confusion.",
+     "match_cues": [
+      "Primitive SpongeBob",
+      "SpongeGar",
+      "caveman SpongeBob"
+     ]
+    },
+    {
+     "name": "Tired or panicked desk SpongeBob",
+     "description": "Exhausted wide-eyed strain over work.",
+     "match_cues": [
+      "SpongeBob at desk",
+      "holding pencil",
+      "tired SpongeBob"
+     ]
+    },
+    {
+     "name": "Krusty Krab vs. Chum Bucket",
+     "description": "Appealing vs bleak restaurants as preferred/inferior options.",
+     "match_cues": [
+      "Krusty Krab",
+      "Chum Bucket",
+      "two restaurants compared"
+     ]
+    },
+    {
+     "name": "SpongeBob Needs",
+     "description": "Sick SpongeBob telling Gary he needs something.",
+     "match_cues": [
+      "SpongeBob needs",
+      "sick SpongeBob",
+      "talking to Gary",
+      "I need it"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "sarcasm",
+    "comparison",
+    "panic"
+   ],
+   "typical_registers": [
+    "sarcastic",
+    "frantic",
+    "wholesome"
+   ],
+   "related_families": [
+    "patrick star",
+    "squidward"
+   ],
+   "references": [
+    "https://knowyourmeme.com/editorials/collections/spongebob-needs-these-10-memes",
+    "https://knowyourmeme.com/memes/spongebob-comparison-charts"
+   ]
+  },
+  {
+   "family": "spider man",
+   "canonical_name": "Spider-Man",
+   "origin": {
+    "source": "Marvel Comics, Stan Lee and Steve Ditko",
+    "year": 1962,
+    "summary": "Comics, 1960s cartoon and film incarnations for mistaken identity, awkwardness and fandom conflict."
+   },
+   "template_slots": [
+    "incarnation",
+    "caption or labels",
+    "second character"
+   ],
+   "variants": [
+    {
+     "name": "Spider-Man Pointing at Spider-Man",
+     "description": "Two similar Spider-Men accuse each other; labels for alike groups.",
+     "match_cues": [
+      "two Spider-Men pointing",
+      "pointing at each other",
+      "identical Spider-Men"
+     ]
+    },
+    {
+     "name": "1960s Spider-Man macros",
+     "description": "Stiff cartoon screenshots with deadpan captions.",
+     "match_cues": [
+      "60s Spider-Man",
+      "Retro Spider-Man",
+      "cartoon screenshot"
+     ]
+    },
+    {
+     "name": "Peter Parker Reading a Book",
+     "description": "Three panels: book cover, contents, shocked reaction.",
+     "match_cues": [
+      "Peter Parker reading",
+      "book cover text",
+      "shocked Peter"
+     ]
+    },
+    {
+     "name": "Bully Maguire",
+     "description": "Symbiote Peter strutting with exaggerated arrogance.",
+     "match_cues": [
+      "Bully Maguire",
+      "black suit Peter Parker",
+      "strutting",
+      "emo Peter"
+     ]
+    },
+    {
+     "name": "Pizza Time",
+     "description": "Urgent pizza delivery reference.",
+     "match_cues": [
+      "Pizza Time",
+      "holding pizzas",
+      "pizza delivery"
+     ]
+    },
+    {
+     "name": "Dancing Spider-Man",
+     "description": "Looping dance as celebration.",
+     "match_cues": [
+      "Dancing Spider-Man",
+      "Spider-Man dancing",
+      "looping dance"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "mutual blame",
+    "comparison"
+   ],
+   "typical_registers": [
+    "deadpan",
+    "absurdist",
+    "nostalgic"
+   ],
+   "related_families": [
+    "thanos",
+    "marvel",
+    "tobey maguire"
+   ],
+   "references": [
+    "https://knowyourmeme.com/editorials/meme-insider/the-evolution-of-spider-man-in-meme-culture",
+    "https://Knowyourmeme.com/memes/subcultures/spider-man"
+   ]
+  },
+  {
+   "family": "ricky",
+   "canonical_name": "Ricky LaFleur",
+   "origin": {
+    "source": "Trailer Park Boys, played by Robb Wells",
+    "year": 2001,
+    "summary": "Confident profane schemer whose mangled idioms read as accidental philosophy; few standalone visual templates."
+   },
+   "template_slots": [
+    "still",
+    "mangled idiom",
+    "person dismissed"
+   ],
+   "variants": [
+    {
+     "name": "Rickyisms",
+     "description": "Confidently blended sayings quoted as accidental wisdom.",
+     "match_cues": [
+      "Rickyism",
+      "worst case Ontario",
+      "two birds stoned at once",
+      "rocket appliances"
+     ]
+    },
+    {
+     "name": "I'm Gonna Pay You $100 to Fuck Off",
+     "description": "Offering money for someone to leave.",
+     "match_cues": [
+      "pay you 100 dollars",
+      "Ricky holding money",
+      "fuck off"
+     ]
+    },
+    {
+     "name": "Confident Ricky scheme stills",
+     "description": "Explaining a dubious plan with complete assurance.",
+     "match_cues": [
+      "Ricky LaFleur",
+      "sideburns",
+      "talking to camera",
+      "trailer park"
+     ]
+    },
+    {
+     "name": "Atodaso",
+     "description": "Compressed told-you-so as smug confirmation.",
+     "match_cues": [
+      "atodaso",
+      "a toad a so",
+      "told you so"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "quotation",
+    "dismissal",
+    "reaction"
+   ],
+   "typical_registers": [
+    "profane",
+    "deadpan",
+    "confident"
+   ],
+   "related_families": [
+    "trailer park boys",
+    "bubbles"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/subcultures/trailer-park-boys",
+    "https://knowyourmeme.com/memes/im-gonna-pay-you-100-to-fuck-off"
+   ]
+  },
+  {
+   "family": "pepe the frog",
+   "canonical_name": "Pepe the Frog",
+   "origin": {
+    "source": "Boy's Club comic by Matt Furie; Myspace/Gaia/4chan",
+    "year": 2008,
+    "summary": "Flexible frog reaction vocabulary; meaning depends heavily on surrounding symbols and context."
+   },
+   "template_slots": [
+    "expression",
+    "caption",
+    "costume or symbol"
+   ],
+   "variants": [
+    {
+     "name": "Feels Good Man",
+     "description": "Relaxed satisfaction.",
+     "match_cues": [
+      "Feels Good Man",
+      "smiling green frog",
+      "blue shirt",
+      "relaxed Pepe"
+     ]
+    },
+    {
+     "name": "Sad Frog / Feels Bad Man",
+     "description": "Drooping melancholy, disappointment.",
+     "match_cues": [
+      "Sad Frog",
+      "Feels Bad Man",
+      "downturned mouth",
+      "depressed Pepe"
+     ]
+    },
+    {
+     "name": "Smug Frog / Smug Pepe",
+     "description": "Self-satisfied grin, hand near chin.",
+     "match_cues": [
+      "Smug Pepe",
+      "smug frog",
+      "hand under chin"
+     ]
+    },
+    {
+     "name": "Angry Pepe",
+     "description": "Reddened shouting rage.",
+     "match_cues": [
+      "Angry Pepe",
+      "red frog face",
+      "bulging veins",
+      "shouting Pepe"
+     ]
+    },
+    {
+     "name": "Rare Pepe",
+     "description": "Unusual Pepes treated as scarce collectibles.",
+     "match_cues": [
+      "Rare Pepe",
+      "Pepe trading card",
+      "collectible frog"
+     ]
+    },
+    {
+     "name": "Nu Pepe",
+     "description": "Polished calm Pepe, often crossed arms.",
+     "match_cues": [
+      "Nu Pepe",
+      "crossed arms",
+      "sophisticated frog"
+     ]
+    },
+    {
+     "name": "Streaming Pepe emotes",
+     "description": "Distorted chat-emote faces.",
+     "match_cues": [
+      "monkaS",
+      "Pepega",
+      "PepeHands",
+      "Twitch frog"
+     ]
+    },
+    {
+     "name": "Political Pepe appropriations",
+     "description": "Dressed/captioned for political figures; context decides meaning.",
+     "match_cues": [
+      "Pepe in suit",
+      "politician Pepe",
+      "political frog"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction face",
+    "chat emote",
+    "emotional shorthand"
+   ],
+   "typical_registers": [
+    "deadpan",
+    "melancholy",
+    "smug",
+    "context-dependent"
+   ],
+   "related_families": [
+    "doge",
+    "wojak"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/pepe-the-frog",
+    "https://en.wikipedia.org/wiki/Pepe_the_Frog"
+   ]
+  },
+  {
+   "family": "dante",
+   "canonical_name": "Dante",
+   "origin": {
+    "source": "Capcom Devil May Cry, Hideki Kamiya",
+    "year": 2001,
+    "summary": "Cocky demon hunter; stylish combat, pizza and indifference. Modest number of distinct templates."
+   },
+   "template_slots": [
+    "incarnation",
+    "cover",
+    "caption"
+   ],
+   "variants": [
+    {
+     "name": "Featuring Dante From the Devil May Cry Series",
+     "description": "Promotional seal pasted on unrelated products.",
+     "match_cues": [
+      "Featuring Dante",
+      "circular seal",
+      "game cover sticker",
+      "box art badge"
+     ]
+    },
+    {
+     "name": "Donte / DmC Dante",
+     "description": "Reboot design derided vs classic.",
+     "match_cues": [
+      "Donte",
+      "DmC Dante",
+      "dark-haired Dante",
+      "reboot Dante"
+     ]
+    },
+    {
+     "name": "Dante Dance / Lonely Lonely",
+     "description": "Looping dance, sometimes with pizza.",
+     "match_cues": [
+      "Dante dancing",
+      "Lonely Lonely",
+      "pizza in mouth"
+     ]
+    },
+    {
+     "name": "Stylish cocky Dante stills",
+     "description": "Posing, smirking, pizza, treating danger as entertainment.",
+     "match_cues": [
+      "white-haired Dante",
+      "red coat",
+      "large sword",
+      "twin pistols"
+     ]
+    },
+    {
+     "name": "Older Uncle Dante",
+     "description": "Older DMC5 version as eccentric uncle.",
+     "match_cues": [
+      "Uncle Dante",
+      "older Dante",
+      "bearded Dante"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "fandom reaction",
+    "marketing parody",
+    "confidence"
+   ],
+   "typical_registers": [
+    "cocky",
+    "stylish",
+    "sarcastic"
+   ],
+   "related_families": [
+    "nero",
+    "vergil",
+    "devil may cry"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/subcultures/devil-may-cry",
+    "https://knowyourmeme.com/memes/featuring-dante-from-the-devil-may-cry-series"
+   ]
+  },
+  {
+   "family": "vegeta",
+   "canonical_name": "Vegeta",
+   "origin": {
+    "source": "Dragon Ball manga by Akira Toriyama",
+    "year": 1988,
+    "summary": "Pride, rivalry and furious disbelief; one dominant format plus trait stills."
+   },
+   "template_slots": [
+    "power level",
+    "rival",
+    "attack"
+   ],
+   "variants": [
+    {
+     "name": "It's Over 9000",
+     "description": "Scouter reading shouted in disbelief, number replaced.",
+     "match_cues": [
+      "It's over 9000",
+      "over nine thousand",
+      "Vegeta scouter",
+      "crushing scouter"
+     ]
+    },
+    {
+     "name": "Prince of All Saiyans",
+     "description": "Royal title and wounded pride in defiant poses.",
+     "match_cues": [
+      "Prince of all Saiyans",
+      "Saiyan prince",
+      "Vegeta arms crossed",
+      "widow's peak"
+     ]
+    },
+    {
+     "name": "Kakarot rivalry / second-place rage",
+     "description": "Obsessing over surpassing Goku.",
+     "match_cues": [
+      "Kakarot",
+      "Vegeta angry at Goku",
+      "second place"
+     ]
+    },
+    {
+     "name": "Final Flash and power-up stills",
+     "description": "Charging enormous attack or screaming transformation.",
+     "match_cues": [
+      "Final Flash",
+      "Vegeta charging energy",
+      "screaming Vegeta",
+      "golden aura"
+     ]
+    },
+    {
+     "name": "Majin Vegeta / sacrifice form",
+     "description": "Marked form, redemption and last stand.",
+     "match_cues": [
+      "Majin Vegeta",
+      "M on forehead",
+      "Vegeta sacrifice"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "hyperbole",
+    "pride reaction",
+    "rivalry"
+   ],
+   "typical_registers": [
+    "furious",
+    "proud",
+    "incredulous"
+   ],
+   "related_families": [
+    "goku",
+    "dragon ball"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/its-over-9000",
+    "https://en.wikipedia.org/wiki/Vegeta"
+   ]
+  },
+  {
+   "family": "nero",
+   "canonical_name": "Nero",
+   "origin": {
+    "source": "Capcom Devil May Cry 4",
+    "year": 2008,
+    "summary": "Hot-headed younger protagonist; demonic arm, family conflict and battle music drive memes."
+   },
+   "template_slots": [
+    "incarnation",
+    "demonic arm",
+    "lyric or insult"
+   ],
+   "variants": [
+    {
+     "name": "Pull My Devil Trigger",
+     "description": "Battle-theme lyric with innuendo jokes.",
+     "match_cues": [
+      "Pull My Devil Trigger",
+      "Devil Trigger",
+      "Nero's theme"
+     ]
+    },
+    {
+     "name": "Nero Is Dead Weight",
+     "description": "Dante's dismissal as recurring insult.",
+     "match_cues": [
+      "dead weight",
+      "Nero is dead weight",
+      "Dante dismissing Nero"
+     ]
+    },
+    {
+     "name": "Nero Status / DMC Status",
+     "description": "Clip interrupted by Nero performing to battle music.",
+     "match_cues": [
+      "Nero Status",
+      "DMC Status",
+      "Nero middle finger"
+     ]
+    },
+    {
+     "name": "Devil Bringer / Devil Breaker arm",
+     "description": "Glowing demonic or mechanical arm as defining feature.",
+     "match_cues": [
+      "Devil Bringer",
+      "Devil Breaker",
+      "glowing blue arm",
+      "mechanical arm"
+     ]
+    },
+    {
+     "name": "Nero dance or awkward pose GIFs",
+     "description": "Looped awkward gestures outside combat.",
+     "match_cues": [
+      "Nero dancing",
+      "awkward Nero pose",
+      "Nero GIF"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "fandom banter",
+    "music meme",
+    "reaction"
+   ],
+   "typical_registers": [
+    "hot-headed",
+    "earnest",
+    "teasing"
+   ],
+   "related_families": [
+    "dante",
+    "vergil",
+    "devil may cry"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/nero-status-dmc-status",
+    "https://knowyourmeme.com/memes/pull-my-devil-trigger",
+    "https://knowyourmeme.com/memes/nero-is-dead-weight"
+   ]
+  },
+  {
+   "family": "thanos",
+   "canonical_name": "Thanos",
+   "origin": {
+    "source": "Marvel Comics, Jim Starlin",
+    "year": 1973,
+    "summary": "Universe-ending villain as spokesman for drastic cuts, exact halves and collection cost."
+   },
+   "template_slots": [
+    "thing halved",
+    "stone labels",
+    "cost"
+   ],
+   "variants": [
+    {
+     "name": "Thanos Snap / I Don't Feel So Good",
+     "description": "Snap with gauntlet, people disintegrate to dust.",
+     "match_cues": [
+      "Thanos snap",
+      "Infinity Gauntlet",
+      "turning to dust",
+      "I don't feel so good"
+     ]
+    },
+    {
+     "name": "Perfectly Balanced",
+     "description": "Balance line with exactly-half images.",
+     "match_cues": [
+      "perfectly balanced",
+      "as all things should be",
+      "50/50 split"
+     ]
+    },
+    {
+     "name": "Thanos Did Nothing Wrong",
+     "description": "Ironic absolution for drastic solutions.",
+     "match_cues": [
+      "Thanos did nothing wrong",
+      "Thanos was right",
+      "half of humanity"
+     ]
+    },
+    {
+     "name": "Thanos Completes the Gauntlet",
+     "description": "Labeled items added as Infinity Stones.",
+     "match_cues": [
+      "Thanos Completes the Gauntlet",
+      "labeled Infinity Stones",
+      "adding final stone"
+     ]
+    },
+    {
+     "name": "What Did It Cost? Everything",
+     "description": "Two-panel price-of-goal dialogue.",
+     "match_cues": [
+      "What did it cost",
+      "young Gamora",
+      "two-panel dialogue"
+     ]
+    },
+    {
+     "name": "Thanos Edits / Little Hat",
+     "description": "Helmetless design mocked with hats and photoshops.",
+     "match_cues": [
+      "Thanos hat",
+      "helmetless Thanos",
+      "purple chin"
+     ]
+    },
+    {
+     "name": "Thanoscopter and Thanos Car",
+     "description": "Absurd named helicopter / lookalike truck.",
+     "match_cues": [
+      "Thanoscopter",
+      "yellow helicopter",
+      "Thanos Car",
+      "purple pickup truck"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "drastic reduction",
+    "collection completion",
+    "sacrifice joke"
+   ],
+   "typical_registers": [
+    "ominous",
+    "deadpan",
+    "ironic"
+   ],
+   "related_families": [
+    "spider man",
+    "marvel"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/thanos",
+    "https://knowyourmeme.com/memes/thanos-completes-the-gauntlet",
+    "https://knowyourmeme.com/memes/thanos-did-nothing-wrong"
+   ]
+  },
+  {
+   "family": "wojak",
+   "canonical_name": "Wojak / Feels Guy",
+   "origin": {
+    "source": "Anonymous imageboard drawing; Sad and Useless / Krautchan",
+    "year": 2009,
+    "summary": "Crudely drawn bald man as visual language for melancholy and social archetypes; later a large cast."
+   },
+   "template_slots": [
+    "variant",
+    "caption",
+    "opposing character",
+    "label"
+   ],
+   "variants": [
+    {
+     "name": "Feels Guy / I Know That Feel Bro",
+     "description": "Original wistful figure, sometimes embracing another Wojak.",
+     "match_cues": [
+      "bald MS Paint man",
+      "two bald figures hugging",
+      "that feel",
+      "tfw"
+     ]
+    },
+    {
+     "name": "They Don't Know / I Wish I Was at Home",
+     "description": "Apart at a social gathering while others enjoy themselves.",
+     "match_cues": [
+      "standing alone in corner",
+      "party crowd",
+      "wish I was at home",
+      "they don't know"
+     ]
+    },
+    {
+     "name": "NPC Wojak",
+     "description": "Grey blank-faced pointed-nose conformity caricature.",
+     "match_cues": [
+      "grey face",
+      "blank stare",
+      "pointy nose",
+      "NPC"
+     ]
+    },
+    {
+     "name": "Doomer",
+     "description": "Dark hoodie/beanie, exhausted, often smoking.",
+     "match_cues": [
+      "black beanie",
+      "black hoodie",
+      "dark circles",
+      "doomer"
+     ]
+    },
+    {
+     "name": "Soyjak",
+     "description": "Bearded glasses, exaggerated open mouth, often pointing.",
+     "match_cues": [
+      "beard and glasses",
+      "pointing soyjak",
+      "soyjak"
+     ]
+    },
+    {
+     "name": "Coomer",
+     "description": "Disheveled, unkempt hair and reddened eyes.",
+     "match_cues": [
+      "unkempt hair",
+      "red eyes",
+      "coomer",
+      "No Nut November"
+     ]
+    },
+    {
+     "name": "Bloomer",
+     "description": "Healthier smiling counterpart, outdoors improving.",
+     "match_cues": [
+      "smiling wojak",
+      "sunrise",
+      "bloomer",
+      "going for a walk"
+     ]
+    },
+    {
+     "name": "Yes Chad / Wojak Comics",
+     "description": "Agitated Wojak vs calm Chad who simply agrees.",
+     "match_cues": [
+      "muscular blond chad",
+      "angry soyjak versus calm chad",
+      "comic panels"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "melancholy",
+    "archetype labeling",
+    "mocking opponents"
+   ],
+   "typical_registers": [
+    "melancholic",
+    "derisive",
+    "nihilistic",
+    "smug"
+   ],
+   "related_families": [
+    "pepe the frog",
+    "brainlet"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/wojak",
+    "https://en.wikipedia.org/wiki/Wojak",
+    "https://knowyourmeme.com/memes/subcultures/wojak-comics"
+   ]
+  },
+  {
+   "family": "frieza",
+   "canonical_name": "Frieza",
+   "origin": {
+    "source": "Dragon Ball Z/Super, Akira Toriyama",
+    "year": 2011,
+    "summary": "Polite tyrant for composed dismissal, transformations and stretched deadlines."
+   },
+   "template_slots": [
+    "dismissed subject",
+    "transformation",
+    "time limit"
+   ],
+   "variants": [
+    {
+     "name": "I'll Ignore That",
+     "description": "Turning away from a labeled person or idea.",
+     "match_cues": [
+      "Frieza turned away",
+      "I'll ignore that",
+      "pretend I didn't hear that"
+     ]
+    },
+    {
+     "name": "This Isn't Even My Final Form",
+     "description": "Caption implying a stronger/stranger stage is coming.",
+     "match_cues": [
+      "final form",
+      "transforming Frieza",
+      "true power"
+     ]
+    },
+    {
+     "name": "Five Minutes on Namek",
+     "description": "Five-minute countdown occupying many episodes.",
+     "match_cues": [
+      "five minutes",
+      "Namek exploding",
+      "many episodes later"
+     ]
+    },
+    {
+     "name": "Black Frieza",
+     "description": "Black powered-up form shock and jokes.",
+     "match_cues": [
+      "black Frieza",
+      "new transformation",
+      "Granolah arc"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "dismissal",
+    "escalation",
+    "delay jokes"
+   ],
+   "typical_registers": [
+    "cold",
+    "smug",
+    "menacing"
+   ],
+   "related_families": [
+    "gohan",
+    "broly",
+    "vegeta",
+    "dragon ball"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/friezas-ill-ignore-that",
+    "https://knowyourmeme.com/sensitive/memes/this-isnt-even-my-final-form",
+    "https://knowyourmeme.com/memes/black-frieza"
+   ]
+  },
+  {
+   "family": "tyler1",
+   "canonical_name": "Tyler1 (loltyler1)",
+   "origin": {
+    "source": "Twitch League of Legends streams, Tyler Steinkamp",
+    "year": 2016,
+    "summary": "Muscular streamer, loud reactions and alpha persona celebrated and punctured."
+   },
+   "template_slots": [
+    "caption",
+    "height comparison",
+    "stream moment"
+   ],
+   "variants": [
+    {
+     "name": "Short Tyler1",
+     "description": "Beside taller host, sometimes shrunk further, labeled categories.",
+     "match_cues": [
+      "short buff guy looking up",
+      "taller woman beside streamer",
+      "photoshopped shorter"
+     ]
+    },
+    {
+     "name": "Tyler1 Gets Beanie",
+     "description": "Screaming with joy unboxing a hat, remixed scream.",
+     "match_cues": [
+      "getting a beanie",
+      "screaming during unboxing",
+      "hat"
+     ]
+    },
+    {
+     "name": "Alpha / Beta Shirt Rip",
+     "description": "Tearing shirt to reveal tank top as masculinity test.",
+     "match_cues": [
+      "ripping white shirt",
+      "tank top underneath",
+      "alpha",
+      "beta"
+     ]
+    },
+    {
+     "name": "Screaming / Rage Reaction",
+     "description": "Close-up yelling, flexing, explosive game reaction.",
+     "match_cues": [
+      "bald muscular streamer screaming",
+      "headset",
+      "flexing",
+      "rage face"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "rage or hype",
+    "height jokes",
+    "alpha parody"
+   ],
+   "typical_registers": [
+    "loud",
+    "brash",
+    "self-parodying"
+   ],
+   "related_families": [
+    "league of legends"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/people/tyler1",
+    "https://knowyourmeme.com/memes/short-tyler1",
+    "https://knowyourmeme.com/memes/tyler1-gets-beanie"
+   ]
+  },
+  {
+   "family": "vergil",
+   "canonical_name": "Vergil",
+   "origin": {
+    "source": "Capcom Devil May Cry",
+    "year": 2001,
+    "summary": "Stoic twin as discipline, power-seeking and dramatic motivation; mundane tasks as solemn quests."
+   },
+   "template_slots": [
+    "mundane task",
+    "power sought",
+    "distraction rejected"
+   ],
+   "variants": [
+    {
+     "name": "Now I'm Motivated",
+     "description": "Boss line when finally starting to try.",
+     "match_cues": [
+      "now I'm motivated",
+      "Vergil boss fight",
+      "white hair and katana"
+     ]
+    },
+    {
+     "name": "I Need More Power",
+     "description": "Desire for strength applied to any inadequacy.",
+     "match_cues": [
+      "need more power",
+      "Yamato katana",
+      "Vergil reaching"
+     ]
+    },
+    {
+     "name": "Foolishness, Dante",
+     "description": "Dismissing distraction as foolish.",
+     "match_cues": [
+      "foolishness Dante",
+      "blue coat",
+      "katana sheathing"
+     ]
+    },
+    {
+     "name": "Easy Mode Is Now Selectable",
+     "description": "Repeated deaths unlocking easier difficulty.",
+     "match_cues": [
+      "easy mode is now selectable",
+      "repeated deaths",
+      "Vergil boss"
+     ]
+    },
+    {
+     "name": "Bury the Light / I Am the Storm That Is Approaching",
+     "description": "Theme song over dramatic or mundane footage.",
+     "match_cues": [
+      "Bury the Light",
+      "storm that is approaching",
+      "Vergil theme"
+     ]
+    },
+    {
+     "name": "Vergil's Plastic Chair",
+     "description": "Cheap white patio chair replacing ominous seat.",
+     "match_cues": [
+      "white plastic chair",
+      "Vergil sitting",
+      "lawn chair"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "motivation",
+    "rejecting distractions",
+    "final-boss aura"
+   ],
+   "typical_registers": [
+    "stoic",
+    "dramatic",
+    "disciplined",
+    "absurd"
+   ],
+   "related_families": [
+    "dante",
+    "devil may cry"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/vergil",
+    "https://knowyourmeme.com/memes/i-am-the-storm-that-is-approaching",
+    "https://knowyourmeme.com/memes/vergils-chair"
+   ]
+  },
+  {
+   "family": "gohan",
+   "canonical_name": "Son Gohan",
+   "origin": {
+    "source": "Dragon Ball, Akira Toriyama",
+    "year": 2017,
+    "summary": "Gentle studious son vs rage-driven power; fan forms promote him beyond the story."
+   },
+   "template_slots": [
+    "power level",
+    "fan transformation",
+    "opponent"
+   ],
+   "variants": [
+    {
+     "name": "Gohan Blanco",
+     "description": "Fan white-haired unbeatable form, power-scaling shitpost.",
+     "match_cues": [
+      "white-haired Gohan",
+      "Gohan Blanco",
+      "Super Saiyan White"
+     ]
+    },
+    {
+     "name": "Gohan Glasses / Glasses Reflection",
+     "description": "Smug sunglasses/bandana, edited lens reflections.",
+     "match_cues": [
+      "Gohan sunglasses",
+      "reflection in glasses",
+      "white bandana",
+      "Great Saiyaman costume"
+     ]
+    },
+    {
+     "name": "Gohan With His Perception of Reality Altered",
+     "description": "Facing Majin Buu claiming altered state of mind.",
+     "match_cues": [
+      "Gohan facing Majin Buu",
+      "perception of reality altered",
+      "staring contest"
+     ]
+    },
+    {
+     "name": "Beast Gohan / Final Gohan",
+     "description": "White-haired red-eyed Super Hero form validating fan jokes.",
+     "match_cues": [
+      "Beast Gohan",
+      "Final Gohan",
+      "red eyes",
+      "Super Hero movie"
+     ]
+    },
+    {
+     "name": "Great Saiyaman",
+     "description": "Earnest superhero alter ego, theatrical poses.",
+     "match_cues": [
+      "Great Saiyaman",
+      "green tunic",
+      "hero pose",
+      "sunglasses and bandana"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "power-scaling",
+    "latent potential",
+    "reckless confidence"
+   ],
+   "typical_registers": [
+    "hyperbolic",
+    "triumphant",
+    "smug"
+   ],
+   "related_families": [
+    "frieza",
+    "broly",
+    "goku",
+    "dragon ball"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/gohan-blanco",
+    "https://knowyourmeme.com/memes/gohan-glasses"
+   ]
+  },
+  {
+   "family": "master chief",
+   "canonical_name": "Master Chief / John-117",
+   "origin": {
+    "source": "Bungie Halo: Combat Evolved",
+    "year": 2001,
+    "summary": "Stoic competence and Xbox nostalgia; laconic heroism in mundane situations."
+   },
+   "template_slots": [
+    "question",
+    "mission statement",
+    "place entered"
+   ],
+   "variants": [
+    {
+     "name": "Pretty Cool Guy",
+     "description": "Ungrammatical praise snowclone originating with Chief.",
+     "match_cues": [
+      "pretty cool guy",
+      "doesn't afraid of anything",
+      "kills aliens"
+     ]
+    },
+    {
+     "name": "Master Chief, You Mind Telling Me What You're Doing on That Ship?",
+     "description": "Questioned presence answered with solemn mission.",
+     "match_cues": [
+      "mind telling me what you're doing",
+      "finishing this fight",
+      "Lord Hood"
+     ]
+    },
+    {
+     "name": "Welcome to My Tower, Master Chief",
+     "description": "Elite boss greeting, place/speaker swapped.",
+     "match_cues": [
+      "welcome to my tower",
+      "Chak' Lok",
+      "Elite boss"
+     ]
+    },
+    {
+     "name": "Master Cheeks",
+     "description": "Butt/physique thirst jokes from live-action series.",
+     "match_cues": [
+      "Master Cheeks",
+      "dummy thicc Chief",
+      "armored butt"
+     ]
+    },
+    {
+     "name": "Arby 'n' the Chief",
+     "description": "Figurine machinima parodying gaming culture.",
+     "match_cues": [
+      "toy Master Chief",
+      "Arbiter figurine",
+      "Arby n the Chief",
+      "machinima"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "determination",
+    "affectionate praise",
+    "nostalgia"
+   ],
+   "typical_registers": [
+    "stoic",
+    "deadpan",
+    "heroic",
+    "crude"
+   ],
+   "related_families": [
+    "halo"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/master-chief",
+    "https://knowyourmeme.com/memes/pretty-cool-guy",
+    "https://knowyourmeme.com/memes/welcome-to-my-tower-master-chief"
+   ]
+  },
+  {
+   "family": "tobey maguire",
+   "canonical_name": "Tobey Maguire as Peter Parker",
+   "origin": {
+    "source": "Sam Raimi Spider-Man trilogy",
+    "year": 2010,
+    "summary": "Earnest Peter: tearful vulnerability vs symbiote swagger; minor wins/losses operatic."
+   },
+   "template_slots": [
+    "minor achievement",
+    "cause of sadness",
+    "target"
+   ],
+   "variants": [
+    {
+     "name": "Bully Maguire / Emo Peter Parker",
+     "description": "Swept dark hair, strutting, finger guns, petty threats.",
+     "match_cues": [
+      "black bangs",
+      "finger guns",
+      "strutting Peter Parker",
+      "dirt in your eye",
+      "Bully Maguire"
+     ]
+    },
+    {
+     "name": "Peter Parker Crying",
+     "description": "Tearful close-up, sometimes sad/happy panels.",
+     "match_cues": [
+      "Tobey Maguire crying",
+      "tears close-up",
+      "Peter Parker crying"
+     ]
+    },
+    {
+     "name": "Pizza Time",
+     "description": "Pizza-delivery job urgency and celebration.",
+     "match_cues": [
+      "pizza time",
+      "stack of pizza boxes",
+      "delivery uniform"
+     ]
+    },
+    {
+     "name": "Peter Parker's Glasses",
+     "description": "Blurry-to-clear realization template.",
+     "match_cues": [
+      "putting on glasses",
+      "blurry then clear",
+      "Peter Parker glasses"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "petty swagger",
+    "exaggerated sadness",
+    "realization"
+   ],
+   "typical_registers": [
+    "smug",
+    "melodramatic",
+    "awkward",
+    "earnest"
+   ],
+   "related_families": [
+    "spider man"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/bully-maguire",
+    "https://knowyourmeme.com/memes/peter-parker-crying"
+   ]
+  },
+  {
+   "family": "broly",
+   "canonical_name": "Broly",
+   "origin": {
+    "source": "Dragon Ball Z: Broly film; reworked in Super: Broly",
+    "year": 1993,
+    "summary": "Overwhelming barely-controlled Saiyan power; fewer standalone templates, scale and rage carry it."
+   },
+   "template_slots": [
+    "overpowered subject",
+    "rage target",
+    "transformation"
+   ],
+   "variants": [
+    {
+     "name": "Legendary Super Saiyan / Kakarot Rage",
+     "description": "Hulking Broly screaming Goku's Saiyan name.",
+     "match_cues": [
+      "huge muscular Saiyan",
+      "Kakarot",
+      "Legendary Super Saiyan",
+      "Broly screaming"
+     ]
+    },
+    {
+     "name": "Broly Culo / Broly Ass",
+     "description": "Fan illustration squatting butt toward viewer.",
+     "match_cues": [
+      "Broly squatting",
+      "Broly culo",
+      "Broly ass"
+     ]
+    },
+    {
+     "name": "Broly Boost",
+     "description": "Branded performance pill as dangerous power-up.",
+     "match_cues": [
+      "Broly Boost pill",
+      "Dragon Ball pill package",
+      "too much power"
+     ]
+    },
+    {
+     "name": "Japanese Syllable MAD Edits",
+     "description": "Spliced 1993 dialogue making new speech.",
+     "match_cues": [
+      "Japanese MAD",
+      "spliced voice lines",
+      "1993 Broly movie"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "overwhelming power",
+    "uncontrolled rage",
+    "absurd fan-art"
+   ],
+   "typical_registers": [
+    "intense",
+    "hyperbolic",
+    "crude",
+    "surreal"
+   ],
+   "related_families": [
+    "gohan",
+    "frieza",
+    "goku",
+    "dragon ball"
+   ],
+   "references": [
+    "https://knowyourmeme.com/sensitive/memes/broly-culo-broly-ass",
+    "https://knowyourmeme.com/editorials/guides/what-is-broly-boost-and-why-shouldnt-you-take-it-the-viral-dragon-ball-z-pill-memes-explained"
+   ]
+  },
+  {
+   "family": "kermit the frog",
+   "canonical_name": "Kermit the Frog",
+   "origin": {
+    "source": "Jim Henson, The Muppets / Sesame Street",
+    "year": 1955,
+    "summary": "Gentle persona for passive-aggressive judgment, temptation, blunt truths and frantic overreaction."
+   },
+   "template_slots": [
+    "observation",
+    "sensible impulse",
+    "tempting impulse"
+   ],
+   "variants": [
+    {
+     "name": "But That's None of My Business / Kermit Sipping Tea",
+     "description": "Calmly drinking tea after calling out hypocrisy.",
+     "match_cues": [
+      "Kermit sipping tea",
+      "but that's none of my business",
+      "iced tea"
+     ]
+    },
+    {
+     "name": "Evil Kermit",
+     "description": "Hooded look-alike voicing lazy/chaotic choice.",
+     "match_cues": [
+      "hooded Kermit",
+      "me to me",
+      "evil Kermit",
+      "Constantine"
+     ]
+    },
+    {
+     "name": "Ima Keep It Real With U Chief",
+     "description": "Consoling Pepe while delivering uncomfortable truth.",
+     "match_cues": [
+      "keep it real with you chief",
+      "Kermit consoling Pepe",
+      "hand on shoulder"
+     ]
+    },
+    {
+     "name": "Sad Kermit",
+     "description": "Depressing song parodies; shower still as sad reaction.",
+     "match_cues": [
+      "Sad Kermit",
+      "Kermit in shower",
+      "wet puppet"
+     ]
+    },
+    {
+     "name": "Kermit Typing Furiously",
+     "description": "Hunched over typewriter, blurred hands.",
+     "match_cues": [
+      "Kermit typing",
+      "typewriter",
+      "blurred hands",
+      "frantic frog"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "shade",
+    "temptation",
+    "blunt truth",
+    "frantic writing"
+   ],
+   "typical_registers": [
+    "passive-aggressive",
+    "confessional",
+    "deadpan",
+    "frantic"
+   ],
+   "related_families": [
+    "pepe the frog"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/kermit-the-frog",
+    "https://knowyourmeme.com/memes/ima-keep-it-real-with-u-chief"
+   ]
+  },
+  {
+   "family": "slowpoke",
+   "canonical_name": "Slowpoke",
+   "origin": {
+    "source": "Pokemon Red/Green, Game Freak/Nintendo; 4chan",
+    "year": 1996,
+    "summary": "Vacant pink Pokemon for arriving extremely late; few subtypes, mostly delayed recognition."
+   },
+   "template_slots": [
+    "announcement",
+    "outdated news",
+    "date"
+   ],
+   "variants": [
+    {
+     "name": "Hey Guys, Did You Hear...",
+     "description": "Breathlessly announcing old information as breaking.",
+     "match_cues": [
+      "hey guys did you hear",
+      "pink Slowpoke",
+      "old news"
+     ]
+    },
+    {
+     "name": "Slowpoke Advice Animal",
+     "description": "Centered on pink starburst, top/bottom impact captions.",
+     "match_cues": [
+      "pink starburst background",
+      "Slowpoke advice animal",
+      "top and bottom text"
+     ]
+    },
+    {
+     "name": "Slow Entrance / Combo Thread",
+     "description": "Gradually entering frame across image sequences.",
+     "match_cues": [
+      "Slowpoke entering frame",
+      "combo thread",
+      "partial Slowpoke images"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "late arrival",
+    "delayed realization"
+   ],
+   "typical_registers": [
+    "deadpan",
+    "teasing",
+    "nostalgic"
+   ],
+   "related_families": [
+    "pokemon"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/slowpoke"
+   ]
+  },
+  {
+   "family": "joker",
+   "canonical_name": "Joker",
+   "origin": {
+    "source": "DC Comics; Dark Knight / Suicide Squad / Joker films",
+    "year": 2008,
+    "summary": "Clown nemesis as mask for chaos, grievance and mock-profound commentary; screen versions split registers."
+   },
+   "template_slots": [
+    "top text",
+    "bottom text",
+    "labeled subject"
+   ],
+   "variants": [
+    {
+     "name": "Why So Serious?",
+     "description": "Ledger makeup pasted on others, taunting earnestness.",
+     "match_cues": [
+      "white face paint",
+      "smeared red smile",
+      "why so serious text",
+      "Joker makeup"
+     ]
+    },
+    {
+     "name": "Everyone Loses Their Minds",
+     "description": "Two similar acts, only one causes outrage; hospital still punchline.",
+     "match_cues": [
+      "Joker in hospital gown",
+      "everyone loses their minds text",
+      "nobody panics"
+     ]
+    },
+    {
+     "name": "It's Simple, We Kill the Batman",
+     "description": "Extreme solution presented as obvious.",
+     "match_cues": [
+      "Joker at mob table",
+      "it's simple text",
+      "we kill the Batman"
+     ]
+    },
+    {
+     "name": "Gamer Joker / We Live in a Society",
+     "description": "Ironic macros mocking fake-deep grievance.",
+     "match_cues": [
+      "we live in a society text",
+      "gamers rise up text",
+      "Impact caption"
+     ]
+    },
+    {
+     "name": "Jared Leto's Joker",
+     "description": "Tattooed design mocked as try-hard.",
+     "match_cues": [
+      "damaged forehead tattoo",
+      "metal teeth grill",
+      "shirtless tattooed Joker"
+     ]
+    },
+    {
+     "name": "Dancing Joker / Joker Stairs",
+     "description": "Phoenix dancing/laughing, unhinged release.",
+     "match_cues": [
+      "red suit dancing on stairs",
+      "clown makeup laughing",
+      "you wouldn't get it"
+     ]
+    },
+    {
+     "name": "The Jonkler",
+     "description": "Misspelling, Arkham-game shitposting.",
+     "match_cues": [
+      "Jonkler text",
+      "Arkham Joker model"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "trolling",
+    "double standards",
+    "chaos or breakdown"
+   ],
+   "typical_registers": [
+    "menacing",
+    "ironic",
+    "melodramatic"
+   ],
+   "related_families": [
+    "marvel",
+    "brainlet"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/joker",
+    "https://knowyourmeme.com/memes/why-so-serious",
+    "https://knowyourmeme.com/memes/gamer-joker-gamers-rise-up-we-live-in-a-society"
+   ]
+  },
+  {
+   "family": "jerma985",
+   "canonical_name": "Jerma985",
+   "origin": {
+    "source": "YouTube/Twitch, Jeremy Harrington",
+    "year": 2013,
+    "summary": "Streamer voices and moments as dense in-joke ecosystem; distorted grin and rats export widest."
+   },
+   "template_slots": [
+    "caption",
+    "quoted phrase",
+    "labeled character"
+   ],
+   "variants": [
+    {
+     "name": "When the Imposter Is Sus / Sus Jerma",
+     "description": "FaceApp-stretched grin captioned as suspicious.",
+     "match_cues": [
+      "stretched wide grin",
+      "when the imposter is sus text",
+      "sus caption"
+     ]
+    },
+    {
+     "name": "Byeah",
+     "description": "Biker NPC grunt affirmation as catchphrase.",
+     "match_cues": [
+      "byeah text",
+      "biker characters",
+      "meeting of the Byeahs"
+     ]
+    },
+    {
+     "name": "Rat Movie / Rats Chant",
+     "description": "Crude animated rats and birthday chant.",
+     "match_cues": [
+      "low-poly rats",
+      "rats rats we're the rats text",
+      "giant rat makes the rules"
+     ]
+    },
+    {
+     "name": "Jerma Teacher Noise",
+     "description": "High-pitched stream sound recreated in animations.",
+     "match_cues": [
+      "Jerma teacher noise caption",
+      "reanimated stream scene"
+     ]
+    },
+    {
+     "name": "Jerma Rumble",
+     "description": "Wrestling-game arena mashup battles.",
+     "match_cues": [
+      "wrestling ring with game characters",
+      "Jerma Rumble text"
+     ]
+    },
+    {
+     "name": "Grandpa and Shpee",
+     "description": "Voiced recurring characters.",
+     "match_cues": [
+      "Grandpa character",
+      "Shpee text",
+      "Team Fortress 2 Spy"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "joking accusation",
+    "in-group signaling",
+    "absurdist celebration"
+   ],
+   "typical_registers": [
+    "absurdist",
+    "ironic",
+    "insider",
+    "unhinged"
+   ],
+   "related_families": [
+    "brainlet"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/people/jerma985",
+    "https://knowyourmeme.com/memes/byeah",
+    "https://knowyourmeme.com/memes/jerma-teacher-noise"
+   ]
+  },
+  {
+   "family": "brainlet",
+   "canonical_name": "Brainlet",
+   "origin": {
+    "source": "4chan slang; Wojak forms 2016-2017",
+    "year": 2015,
+    "summary": "Tiny-brain insult visualized as shrunken-head Wojaks; dismissal and self-deprecation."
+   },
+   "template_slots": [
+    "caption",
+    "labeled target",
+    "quoted take"
+   ],
+   "variants": [
+    {
+     "name": "Small-Head Wojak",
+     "description": "Drastically shrunken head, drooling vacant insult.",
+     "match_cues": [
+      "tiny head on normal body",
+      "drooling Wojak",
+      "brainlet caption"
+     ]
+    },
+    {
+     "name": "Tiny Brain in Empty Skull",
+     "description": "Cutaway skull with one small brain in empty space.",
+     "match_cues": [
+      "small pink brain in skull",
+      "empty cranium",
+      "cutaway head"
+     ]
+    },
+    {
+     "name": "Grayons",
+     "description": "Drooling long-necked mutated variant.",
+     "match_cues": [
+      "long neck drooling figure",
+      "grayons text",
+      "mutated Wojak crowd"
+     ]
+    },
+    {
+     "name": "Brainlet Crowd",
+     "description": "Mass clapping/cheering at uncritical agreement.",
+     "match_cues": [
+      "crowd of small-headed figures",
+      "clapping brainlets"
+     ]
+    },
+    {
+     "name": "Self-Deprecating Brainlet",
+     "description": "Applied to oneself admitting confusion.",
+     "match_cues": [
+      "brainlet here text",
+      "can someone explain caption"
+     ]
+    },
+    {
+     "name": "IQ Bell Curve / Midwit Contrast",
+     "description": "Brainlets at curve ends vs smug middle.",
+     "match_cues": [
+      "bell curve diagram",
+      "IQ labels",
+      "midwit in center"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "insulting intelligence",
+    "dismissing arguments",
+    "self-deprecation"
+   ],
+   "typical_registers": [
+    "contemptuous",
+    "ironic",
+    "self-deprecating"
+   ],
+   "related_families": [
+    "wojak",
+    "jerma985",
+    "joker"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/brainlet"
+   ]
+  },
+  {
+   "family": "giorno giovanna",
+   "canonical_name": "Giorno Giovanna",
+   "origin": {
+    "source": "JoJo Part 5 Vento Aureo, Hirohiko Araki",
+    "year": 2019,
+    "summary": "Calm ambitious protagonist; theme, dream and beatdown as inevitable comeback."
+   },
+   "template_slots": [
+    "caption",
+    "opponent",
+    "quoted phrase"
+   ],
+   "variants": [
+    {
+     "name": "Giorno's Theme / Giorno's Piano",
+     "description": "Piano passage announcing decisive reversal.",
+     "match_cues": [
+      "Giorno at grand piano",
+      "piano starts playing text",
+      "Il vento d'oro"
+     ]
+    },
+    {
+     "name": "I, Giorno Giovanna, Have a Dream",
+     "description": "Ambition declaration for earnest or trivial desires.",
+     "match_cues": [
+      "I Giorno Giovanna have a dream text",
+      "blond curls close-up",
+      "ladybug brooches"
+     ]
+    },
+    {
+     "name": "Seven-Page Muda",
+     "description": "Stand pummels Cioccolata for seven pages.",
+     "match_cues": [
+      "seven page muda text",
+      "MUDA MUDA MUDA",
+      "Gold Experience punching"
+     ]
+    },
+    {
+     "name": "This Is the Taste of a Liar",
+     "description": "Bucciarati licks sweat, declares lying.",
+     "match_cues": [
+      "man licking another's cheek",
+      "taste of a liar text",
+      "Bucciarati close-up"
+     ]
+    },
+    {
+     "name": "Gold Experience Muda Barrage",
+     "description": "Golden Stand rapid punch barrage.",
+     "match_cues": [
+      "golden humanoid Stand",
+      "rapid punches",
+      "MUDA text"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "inevitable victory",
+    "ambition",
+    "calling out lies"
+   ],
+   "typical_registers": [
+    "dramatic",
+    "triumphant",
+    "bizarre"
+   ],
+   "related_families": [
+    "jojo s bizarre adventure",
+    "dragon ball"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/this-is-the-taste-of-a-liar",
+    "https://knowyourmeme.com/memes/seven-page-muda"
+   ]
+  },
+  {
+   "family": "dragon ball",
+   "canonical_name": "Dragon Ball",
+   "origin": {
+    "source": "Akira Toriyama manga/anime franchise",
+    "year": 2006,
+    "summary": "Power levels, transformations and rivalries as universal escalation vocabulary."
+   },
+   "template_slots": [
+    "caption",
+    "labeled character",
+    "power level",
+    "opponent"
+   ],
+   "variants": [
+    {
+     "name": "It's Over 9000!",
+     "description": "Vegeta crushes scouter at inflated reading.",
+     "match_cues": [
+      "Vegeta crushing scouter",
+      "over 9000 text",
+      "what does the scouter say"
+     ]
+    },
+    {
+     "name": "Goku Drip",
+     "description": "Hypebeast streetwear fashion icon.",
+     "match_cues": [
+      "Goku in Supreme shirt",
+      "designer jacket Goku",
+      "drip caption"
+     ]
+    },
+    {
+     "name": "I Kneel / Kneeling Vegeta",
+     "description": "Kneeling before a labeled superior, redrawn widely.",
+     "match_cues": [
+      "Vegeta kneeling",
+      "I KNEEL text",
+      "sama honorific caption"
+     ]
+    },
+    {
+     "name": "Gohan Blanco and Chads of /a/",
+     "description": "Invented overpowered forms and hierarchies.",
+     "match_cues": [
+      "Gohan Blanco text",
+      "white-haired Gohan",
+      "El Hermano caption"
+     ]
+    },
+    {
+     "name": "Ultra Instinct Transformation",
+     "description": "Silver-haired calm mastery crossed onto unlikely characters.",
+     "match_cues": [
+      "silver hair aura",
+      "Ultra Instinct text",
+      "calm glowing eyes"
+     ]
+    },
+    {
+     "name": "Where's Goku",
+     "description": "Hidden Goku, red circle decoy.",
+     "match_cues": [
+      "red circle on image",
+      "hidden Goku in background",
+      "where's Goku caption"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "hyperbole",
+    "power-scaling",
+    "mastery"
+   ],
+   "typical_registers": [
+    "hype",
+    "shitpost",
+    "nostalgic"
+   ],
+   "related_families": [
+    "jojo s bizarre adventure",
+    "pokemon",
+    "marvel"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/its-over-9000",
+    "https://KnowYourMeme.com/memes/son-goku",
+    "https://knowyourmeme.com/memes/i-kneel-kneeling-vegeta"
+   ]
+  },
+  {
+   "family": "pokemon",
+   "canonical_name": "Pokemon",
+   "origin": {
+    "source": "Nintendo/Game Freak games and anime",
+    "year": 2005,
+    "summary": "Creature designs and anime stills as general reactions; catchphrases as nostalgia shibboleths."
+   },
+   "template_slots": [
+    "caption",
+    "setup",
+    "outcome",
+    "quoted phrase"
+   ],
+   "variants": [
+    {
+     "name": "Surprised Pikachu",
+     "description": "Mouth-agape still after an obvious outcome.",
+     "match_cues": [
+      "Pikachu mouth open",
+      "surprised Pikachu caption",
+      "me also me text"
+     ]
+    },
+    {
+     "name": "So I Herd U Liek Mudkipz",
+     "description": "Misspelled non-sequitur in-group handshake.",
+     "match_cues": [
+      "mudkipz text",
+      "herd u liek spelling",
+      "blue Mudkip smiling"
+     ]
+    },
+    {
+     "name": "Team Rocket Blasting Off",
+     "description": "Launched skyward after failed scheme, or motto edits.",
+     "match_cues": [
+      "Team Rocket flying into sky",
+      "blasting off again text",
+      "prepare for trouble"
+     ]
+    },
+    {
+     "name": "Ash Never Ages / League Drought",
+     "description": "Still ten, long league failure as stagnation.",
+     "match_cues": [
+      "still 10 years old caption",
+      "Pokemon League trophy",
+      "Ash with Pikachu on shoulder"
+     ]
+    },
+    {
+     "name": "Fat Pikachu",
+     "description": "Rounder original design vs slim modern mascot.",
+     "match_cues": [
+      "chubby Pikachu",
+      "original design comparison",
+      "round yellow Pikachu"
+     ]
+    },
+    {
+     "name": "Unsettled Detective Pikachu",
+     "description": "Uneasy live-action still for discomfort.",
+     "match_cues": [
+      "furry Detective Pikachu",
+      "unsettled expression",
+      "deerstalker cap Pikachu"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "predictable outcomes",
+    "nostalgia",
+    "comic failure"
+   ],
+   "typical_registers": [
+    "relatable",
+    "nostalgic",
+    "sarcastic"
+   ],
+   "related_families": [
+    "dragon ball",
+    "marvel",
+    "slowpoke"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/surprised-pikachu",
+    "https://knowyourmeme.com/memes/pikachu",
+    "https://knowyourmeme.com/memes/i-herd-u-liek-mudkips"
+   ]
+  },
+  {
+   "family": "devil may cry",
+   "canonical_name": "Devil May Cry",
+   "origin": {
+    "source": "Capcom hack-and-slash series",
+    "year": 2019,
+    "summary": "Dante showmanship vs Vergil power obsession: stylish clowning vs stoic motivation."
+   },
+   "template_slots": [
+    "caption",
+    "quoted phrase",
+    "style rank"
+   ],
+   "variants": [
+    {
+     "name": "Now I'm Motivated",
+     "description": "Vergil line at moment of finally trying.",
+     "match_cues": [
+      "Vergil sheathing katana",
+      "now I'm motivated text",
+      "blue coat Vergil"
+     ]
+    },
+    {
+     "name": "I Need More Power",
+     "description": "Upgrade craving quoted dramatically.",
+     "match_cues": [
+      "I need more POWER text",
+      "Vergil reaching out",
+      "Yamato katana"
+     ]
+    },
+    {
+     "name": "Bury the Light / Storm Approaching",
+     "description": "Theme chorus announcing unstoppable arrival.",
+     "match_cues": [
+      "I am the storm that is approaching text",
+      "Bury the Light caption"
+     ]
+    },
+    {
+     "name": "Vergil's Plastic Chair",
+     "description": "White monobloc chair, final-boss aura, humble furniture.",
+     "match_cues": [
+      "Vergil on white plastic chair",
+      "monobloc chair",
+      "seated Vergil with katana"
+     ]
+    },
+    {
+     "name": "Special Edition Treatment",
+     "description": "Re-releases joked to exist for playable Vergil.",
+     "match_cues": [
+      "Special Edition text",
+      "Vergil playable announcement"
+     ]
+    },
+    {
+     "name": "Smokin' Sexy Style",
+     "description": "Top style rank over flashy performance.",
+     "match_cues": [
+      "SSS rank",
+      "Smokin Sexy Style text",
+      "style meter letters"
+     ]
+    },
+    {
+     "name": "Easy Mode Is Now Selectable",
+     "description": "Game taunt after repeated deaths.",
+     "match_cues": [
+      "easy mode is now selectable text",
+      "game over screen",
+      "Vergil boss fight"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "motivation parody",
+    "hype edits",
+    "praising style",
+    "mocking failure"
+   ],
+   "typical_registers": [
+    "stoic",
+    "epic",
+    "flashy",
+    "insider"
+   ],
+   "related_families": [
+    "dante",
+    "vergil",
+    "nero"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/vergil",
+    "https://gamerant.com/devil-may-cry-memes/"
+   ]
+  },
+  {
+   "family": "jojo s bizarre adventure",
+   "canonical_name": "JoJo's Bizarre Adventure",
+   "origin": {
+    "source": "Hirohiko Araki manga; David Production anime",
+    "year": 2005,
+    "summary": "Poses, Stand cries and melodramatic declarations; formats work without context."
+   },
+   "template_slots": [
+    "caption",
+    "labeled character",
+    "quoted phrase",
+    "opponent"
+   ],
+   "variants": [
+    {
+     "name": "Za Warudo / WRYYYYY",
+     "description": "Dio stops time, inverted colors, knives, steamroller.",
+     "match_cues": [
+      "ZA WARUDO text",
+      "WRYYYYY",
+      "inverted colors Dio",
+      "steamroller falling"
+     ]
+    },
+    {
+     "name": "To Be Continued",
+     "description": "Freeze before impact under yellow arrow.",
+     "match_cues": [
+      "to be continued arrow",
+      "sepia freeze frame",
+      "yellow arrow graphic"
+     ]
+    },
+    {
+     "name": "Oh? You're Approaching Me?",
+     "description": "Dio and Jotaro walk toward each other, labeled confrontation.",
+     "match_cues": [
+      "Dio and Jotaro approaching",
+      "you're approaching me text",
+      "instead of running away caption"
+     ]
+    },
+    {
+     "name": "Dio Walk / Gamer Dio",
+     "description": "Folded-hands stride, sometimes gaming headset.",
+     "match_cues": [
+      "Dio folded hands walking",
+      "gaming headset Dio",
+      "boutta head out caption"
+     ]
+    },
+    {
+     "name": "Is That a JoJo Reference?!",
+     "description": "Claiming any similarity must reference JoJo.",
+     "match_cues": [
+      "is that a JoJo reference text",
+      "character pointing excitedly"
+     ]
+    },
+    {
+     "name": "Menacing / JoJo Pose",
+     "description": "Contorted poses with menacing katakana.",
+     "match_cues": [
+      "menacing symbols",
+      "contorted fashion pose",
+      "dramatic pointing stance"
+     ]
+    },
+    {
+     "name": "But I Refuse",
+     "description": "Rohan refusal catchphrase rejecting premise outright.",
+     "match_cues": [
+      "but I refuse text",
+      "Rohan Kishibe portrait",
+      "daga kotowaru caption"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "dramatic interruption",
+    "cliffhanger",
+    "confrontation",
+    "refusal"
+   ],
+   "typical_registers": [
+    "melodramatic",
+    "stylish",
+    "shitpost"
+   ],
+   "related_families": [
+    "giorno giovanna",
+    "dragon ball"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/za-warudo-wryyyyy",
+    "https://knowyourmeme.com/memes/oh-youre-approaching-me-jojo-approach",
+    "https://knowyourmeme.com/memes/jojos-bizarre-adventure-shift-jis-arts"
+   ]
+  },
+  {
+   "family": "trailer park boys",
+   "canonical_name": "Trailer Park Boys",
+   "origin": {
+    "source": "Canadian mockumentary, Mike Clattenburg",
+    "year": 2012,
+    "summary": "Petty criminals and drunk supervisor: profane one-liners, mangled idioms, shit metaphors."
+   },
+   "template_slots": [
+    "quoted phrase",
+    "caption",
+    "labeled character",
+    "scheme"
+   ],
+   "variants": [
+    {
+     "name": "I'm Gonna Pay You $100 to Fuck Off",
+     "description": "Cash offered to leave, recaptioned dismissal.",
+     "match_cues": [
+      "Ricky holding money",
+      "pay you 100 dollars text",
+      "fuck off caption"
+     ]
+    },
+    {
+     "name": "Rickyisms",
+     "description": "Malapropisms quoted or imitated.",
+     "match_cues": [
+      "worst case Ontario text",
+      "Ricky in track pants",
+      "supply and command phrase"
+     ]
+    },
+    {
+     "name": "Laheyisms / Shit Metaphors",
+     "description": "Shit storms/hawks/leopards for looming messes.",
+     "match_cues": [
+      "Jim Lahey drunk",
+      "shit storm text",
+      "shithawk caption",
+      "Lahey with Randy"
+     ]
+    },
+    {
+     "name": "Randy's Gut / Shirtless Randy",
+     "description": "Bare belly bumping, thread-bump gif.",
+     "match_cues": [
+      "shirtless man with large belly",
+      "Randy bumping passenger",
+      "bus interior gif"
+     ]
+    },
+    {
+     "name": "Julian's Scheme",
+     "description": "Calm petty-crime plan explained as sound business.",
+     "match_cues": [
+      "Julian holding rum and coke",
+      "black t-shirt Julian",
+      "explaining plan to camera"
+     ]
+    },
+    {
+     "name": "Bubbles and His Kitties",
+     "description": "Thick glasses and cats, wholesome anxious counterpoint.",
+     "match_cues": [
+      "thick glasses Bubbles",
+      "man holding cats",
+      "shopping cart Bubbles"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "dismissal",
+    "malapropisms",
+    "warning about messes",
+    "doomed schemes"
+   ],
+   "typical_registers": [
+    "profane",
+    "deadpan",
+    "lowbrow",
+    "affectionate"
+   ],
+   "related_families": [
+    "ricky",
+    "bubbles"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/subcultures/trailer-park-boys",
+    "https://knowyourmeme.com/memes/im-gonna-pay-you-100-to-fuck-off"
+   ]
+  },
+  {
+   "family": "marvel",
+   "canonical_name": "Marvel",
+   "origin": {
+    "source": "Marvel Comics, cartoons and MCU",
+    "year": 2011,
+    "summary": "Superhero stills for mutual accusation, sacrifice and cosmic consequences; object-labeling panels."
+   },
+   "template_slots": [
+    "left label",
+    "right label",
+    "caption",
+    "quoted phrase"
+   ],
+   "variants": [
+    {
+     "name": "Spider-Man Pointing at Spider-Man",
+     "description": "Identical figures point, near-identical rivals labeled.",
+     "match_cues": [
+      "two Spider-Men pointing",
+      "1967 cartoon still",
+      "identical costumes facing each other"
+     ]
+    },
+    {
+     "name": "Thanos Snap / I Don't Feel So Good",
+     "description": "Disintegrating to dust, disappearance or mass loss.",
+     "match_cues": [
+      "character turning to dust",
+      "I don't feel so good text",
+      "Thanos snapping gauntlet"
+     ]
+    },
+    {
+     "name": "Perfectly Balanced",
+     "description": "Balance line with 50/50 splits.",
+     "match_cues": [
+      "perfectly balanced text",
+      "Thanos portrait",
+      "half and half image"
+     ]
+    },
+    {
+     "name": "What Did It Cost? Everything",
+     "description": "Young Gamora/Thanos price-of-goal panels.",
+     "match_cues": [
+      "young Gamora and Thanos",
+      "what did it cost text",
+      "everything caption"
+     ]
+    },
+    {
+     "name": "Thanos Completes the Gauntlet",
+     "description": "Labeled stones accumulated toward full power.",
+     "match_cues": [
+      "Infinity Gauntlet with stones",
+      "labeled Infinity Stones",
+      "Thanos smiling gauntlet"
+     ]
+    },
+    {
+     "name": "You Took Everything From Me / I Don't Even Know Who You Are",
+     "description": "Scarlet Witch grievance vs indifferent Thanos.",
+     "match_cues": [
+      "Scarlet Witch red energy",
+      "you took everything from me text",
+      "I don't even know who you are caption"
+     ]
+    },
+    {
+     "name": "Thanos Did Nothing Wrong",
+     "description": "Ironic absolution endorsing harsh measures.",
+     "match_cues": [
+      "Thanos did nothing wrong text",
+      "purple Thanos portrait"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "mutual accusation",
+    "object labeling",
+    "sacrifice",
+    "disappearance"
+   ],
+   "typical_registers": [
+    "mainstream",
+    "mock-epic",
+    "ironic"
+   ],
+   "related_families": [
+    "joker",
+    "thanos",
+    "spider man"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/spider-man-pointing-at-spider-man/",
+    "https://knowyourmeme.com/memes/thanos",
+    "https://knowyourmeme.com/memes/thanos-completes-the-gauntlet"
+   ]
+  },
+  {
+   "family": "halo",
+   "canonical_name": "Halo",
+   "origin": {
+    "source": "Bungie Halo: Combat Evolved; 343 Infinite; Red vs. Blue",
+    "year": 2001,
+    "summary": "Master Chief, Covenant enemies, multiplayer rituals and quotable lines; nostalgia to crude lobby humour."
+   },
+   "template_slots": [
+    "character still",
+    "replaced dialogue",
+    "player situation",
+    "label"
+   ],
+   "variants": [
+    {
+     "name": "Craig the Halo Infinite Brute",
+     "description": "Blank-faced Brute given ordinary name, redrawn/captioned.",
+     "match_cues": [
+      "Craig",
+      "Brute",
+      "Halo Infinite",
+      "deadpan alien"
+     ]
+    },
+    {
+     "name": "Welcome To My Tower, Master Chief",
+     "description": "Elite boss greeting with swapped place/title.",
+     "match_cues": [
+      "Welcome to my tower",
+      "Chak' Lok",
+      "Elite boss",
+      "tower"
+     ]
+    },
+    {
+     "name": "We've Been Tricked, We've Been Backstabbed and We've Been, Quite Possibly, Bamboozled",
+     "description": "Sarge escalating deception synonyms.",
+     "match_cues": [
+      "tricked",
+      "backstabbed",
+      "bamboozled",
+      "Red vs. Blue",
+      "red armour"
+     ]
+    },
+    {
+     "name": "Tea-Bagging",
+     "description": "Crouching over defeated player as taunt.",
+     "match_cues": [
+      "teabagging",
+      "crouching over corpse",
+      "multiplayer taunt"
+     ]
+    },
+    {
+     "name": "Wort Wort Wort",
+     "description": "Elite combat barks as nonsense phrase.",
+     "match_cues": [
+      "wort wort wort",
+      "Elite",
+      "Covenant",
+      "split-chin alien"
+     ]
+    },
+    {
+     "name": "Halo Is a Pretty Cool Guy",
+     "description": "Misnaming/underselling Chief as ordinary fellow.",
+     "match_cues": [
+      "pretty cool guy",
+      "green Spartan",
+      "Halo guy"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "fandom in-joke",
+    "taunt",
+    "nostalgia"
+   ],
+   "typical_registers": [
+    "nostalgic",
+    "crude",
+    "deadpan"
+   ],
+   "related_families": [
+    "master chief"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/subcultures/halo",
+    "https://knowyourmeme.com/memes/craig-the-halo-infinite-brute",
+    "https://knowyourmeme.com/memes/welcome-to-my-tower-master-chief"
+   ]
+  },
+  {
+   "family": "naruto",
+   "canonical_name": "Naruto",
+   "origin": {
+    "source": "Masashi Kishimoto manga/anime",
+    "year": 1999,
+    "summary": "Poses, hand signs, rivalries and earnest speeches as reaction and power-scaling shorthand."
+   },
+   "template_slots": [
+    "panel or still",
+    "replaced dialogue",
+    "opponent label",
+    "technique"
+   ],
+   "variants": [
+    {
+     "name": "Naruto Run",
+     "description": "Leaned forward, arms trailing behind.",
+     "match_cues": [
+      "Naruto run",
+      "arms behind back",
+      "leaning forward running",
+      "ninja run"
+     ]
+    },
+    {
+     "name": "Area 51 Naruto Runner",
+     "description": "Naruto-running behind live reporter, object-labeled macro.",
+     "match_cues": [
+      "Area 51",
+      "Naruto runner",
+      "live news photobomb"
+     ]
+    },
+    {
+     "name": "Naruto Extends His Hand / We Can End This Now, It's Not Too Late",
+     "description": "Hand offered to Obito, replaced with irredeemable villains.",
+     "match_cues": [
+      "extends his hand",
+      "not too late",
+      "Naruto offering hand",
+      "manga panel"
+     ]
+    },
+    {
+     "name": "Balancing Sasuke",
+     "description": "Sasuke toy balancing in precarious places.",
+     "match_cues": [
+      "Balancing Sasuke",
+      "Sasuke toy",
+      "Happy Meal figure"
+     ]
+    },
+    {
+     "name": "Madara Uchiha Copypasta",
+     "description": "Exaggerated power text in versus debates.",
+     "match_cues": [
+      "Madara",
+      "copypasta",
+      "power level",
+      "Uchiha"
+     ]
+    },
+    {
+     "name": "Dynamic Entry",
+     "description": "Might Guy flying-kick abrupt arrival.",
+     "match_cues": [
+      "Dynamic Entry",
+      "Might Guy",
+      "flying kick",
+      "green jumpsuit"
+     ]
+    },
+    {
+     "name": "Sharingan Killer They Call Me Naruto",
+     "description": "Over-celebrated rap lyric reaction/copypasta.",
+     "match_cues": [
+      "Sharingan killer",
+      "no way he just put in that Naruto reference",
+      "reaction video"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "power-scaling",
+    "redemption parody"
+   ],
+   "typical_registers": [
+    "earnest",
+    "ironic",
+    "absurdist"
+   ],
+   "related_families": [
+    "dragon ball",
+    "my hero academia"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/subcultures/naruto",
+    "https://knowyourmeme.com/memes/naruto-run",
+    "https://knowyourmeme.com/memes/area-51-naruto-runner"
+   ]
+  },
+  {
+   "family": "sonic the hedgehog",
+   "canonical_name": "Sonic the Hedgehog",
+   "origin": {
+    "source": "Sega games; Sonic X / Adventures cartoons; fan art",
+    "year": 1991,
+    "summary": "Speed catchphrases, terrible fan drawings, eccentric cast and franchise missteps."
+   },
+   "template_slots": [
+    "drawing or still",
+    "catchphrase",
+    "place label",
+    "character replacement"
+   ],
+   "variants": [
+    {
+     "name": "Sanic Hegehog",
+     "description": "Crude MS Paint Sonic with misspelled name.",
+     "match_cues": [
+      "Sanic",
+      "Hegehog",
+      "crudely drawn blue hedgehog",
+      "MS Paint Sonic"
+     ]
+    },
+    {
+     "name": "Gotta Go Fast",
+     "description": "Poorly drawn Sonic with speed catchphrase.",
+     "match_cues": [
+      "gotta go fast",
+      "poorly drawn Sonic",
+      "blue hedgehog running"
+     ]
+    },
+    {
+     "name": "Ugandan Knuckles",
+     "description": "Squat deformed Knuckles VRChat avatar swarm.",
+     "match_cues": [
+      "Ugandan Knuckles",
+      "do you know da wae",
+      "VRChat Knuckles",
+      "small red echidna"
+     ]
+    },
+    {
+     "name": "Pingas / Robotnik YouTube Poop",
+     "description": "Robotnik dialogue clipped/remixed.",
+     "match_cues": [
+      "Pingas",
+      "Robotnik",
+      "Eggman",
+      "snooping"
+     ]
+    },
+    {
+     "name": "Sonic Surrounded by Amy Plush Dolls",
+     "description": "Overwhelmed Sonic plush amid Amy plushes, redraw template.",
+     "match_cues": [
+      "Sonic plush",
+      "Amy plush dolls",
+      "swirl eyes",
+      "ship redraw"
+     ]
+    },
+    {
+     "name": "Sonic Characters Walking Into Stores",
+     "description": "Cast entering shops matched to personalities.",
+     "match_cues": [
+      "Shadow walking into Claire's",
+      "Sonic Hot Topic",
+      "walking into store"
+     ]
+    },
+    {
+     "name": "Eggman Pisses on the Moon",
+     "description": "SnapCube dub line reframing moon broadcast.",
+     "match_cues": [
+      "Eggman",
+      "pisses on the moon",
+      "SnapCube"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "speed joke",
+    "fan-art redraw",
+    "catchphrase"
+   ],
+   "typical_registers": [
+    "absurdist",
+    "nostalgic",
+    "cringe-ironic"
+   ],
+   "related_families": [
+    "sega"
+   ],
+   "references": [
+    "https://knowyourmeme.com/sensitive/memes/sanic-hegehog",
+    "https://knowyourmeme.com/sensitive/memes/gotta-go-fast",
+    "https://knowyourmeme.com/memes/sonic-characters-walking-into-stores"
+   ]
+  },
+  {
+   "family": "transformers",
+   "canonical_name": "Transformers",
+   "origin": {
+    "source": "Hasbro/Takara toys, G1 cartoon, Bay films",
+    "year": 1984,
+    "summary": "Reaction stills from error-prone G1 animation, toy flexing and film-redesign arguments."
+   },
+   "template_slots": [
+    "robot still",
+    "faction label",
+    "caption",
+    "alt-mode label"
+   ],
+   "variants": [
+    {
+     "name": "G1 Animation Errors",
+     "description": "Miscoloured panels and awkward freeze-frames as reactions.",
+     "match_cues": [
+      "Generation 1",
+      "Optimus Prime cartoon",
+      "animation error",
+      "Autobot",
+      "Decepticon"
+     ]
+    },
+    {
+     "name": "JaAm",
+     "description": "Armada comic edit, Hot Shot obsessively seeking jam.",
+     "match_cues": [
+      "JaAm",
+      "Hot Shot",
+      "jam",
+      "Transformers Armada comic"
+     ]
+    },
+    {
+     "name": "Shut Up Grandma, Drink Your Prune Juice",
+     "description": "2007 film shout as remix catchphrase.",
+     "match_cues": [
+      "shut up grandma",
+      "prune juice",
+      "Glen Whitmann"
+     ]
+    },
+    {
+     "name": "But It Came Out in 2007 / Directed by Michael Bay",
+     "description": "Other endings edited into 2007 Transformers credits.",
+     "match_cues": [
+      "directed by Michael Bay",
+      "came out in 2007",
+      "Linkin Park credits"
+     ]
+    },
+    {
+     "name": "Miners (Transformers One)",
+     "description": "2024 film clips emphasizing the word miners.",
+     "match_cues": [
+      "miners",
+      "Transformers One",
+      "young Optimus",
+      "Bumblebee miner"
+     ]
+    },
+    {
+     "name": "Robo Bitch",
+     "description": "Stacked tricycles/tires presented as great Transformer.",
+     "match_cues": [
+      "Robo Bitch",
+      "tricycles stacked",
+      "tires robot"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "fandom in-joke",
+    "nostalgia"
+   ],
+   "typical_registers": [
+    "nostalgic",
+    "nerdy",
+    "absurdist"
+   ],
+   "related_families": [
+    "mecha"
+   ],
+   "references": [
+    "https://KnowYourMeme.com/memes/subcultures/transformers",
+    "https://knowyourmeme.com/memes/jaam",
+    "https://knowyourmeme.com/memes/but-it-came-out-in-2007-directed-by-michael-bay"
+   ]
+  },
+  {
+   "family": "my hero academia",
+   "canonical_name": "My Hero Academia",
+   "origin": {
+    "source": "Kohei Horikoshi manga; Bones anime",
+    "year": 2014,
+    "summary": "Superhero-school characters for encouragement, rivalry, shipping and cringe; panel edits exported widely."
+   },
+   "template_slots": [
+    "panel or still",
+    "replacement characters",
+    "caption",
+    "hero/villain label"
+   ],
+   "variants": [
+    {
+     "name": "The Big Three",
+     "description": "Elite-student panel redrawn with any influential trio.",
+     "match_cues": [
+      "Big Three",
+      "Mirio Nejire Tamaki",
+      "three characters panel"
+     ]
+    },
+    {
+     "name": "Now... It's Your Turn / Next, It's Your Turn",
+     "description": "All Might points to successor, pairs swapped.",
+     "match_cues": [
+      "now it's your turn",
+      "All Might pointing",
+      "Deku",
+      "successor"
+     ]
+    },
+    {
+     "name": "Half of My Respiratory Organs Were Destroyed",
+     "description": "Calm severe-injury description as understatement.",
+     "match_cues": [
+      "respiratory organs",
+      "All Might screenshot",
+      "injury reaction"
+     ]
+    },
+    {
+     "name": "Hey U.A.! Bakugo Katsuki Is Not a Monster",
+     "description": "Gacha defense of muzzled Bakugo, cringe reanimations.",
+     "match_cues": [
+      "Bakugo is not a monster",
+      "Hey U.A.",
+      "muzzled Bakugo",
+      "Gacha animation"
+     ]
+    },
+    {
+     "name": "Deku Working at McDonald's / Quirkless Deku",
+     "description": "Post-ending powerless Deku as cashier.",
+     "match_cues": [
+      "Deku McDonald's",
+      "quirkless Deku",
+      "cashier Deku"
+     ]
+    },
+    {
+     "name": "BakuDeku Slime",
+     "description": "Green/orange slime ship song and dance.",
+     "match_cues": [
+      "BakuDeku slime",
+      "green orange slime",
+      "Bakugo Deku ship"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "trio ranking",
+    "succession",
+    "shipping"
+   ],
+   "typical_registers": [
+    "earnest",
+    "cringe-ironic",
+    "affectionate"
+   ],
+   "related_families": [
+    "naruto"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/the-big-three",
+    "https://knowyourmeme.com/memes/now-its-your-turn-next-its-your-turn",
+    "https://knowyourmeme.com/memes/hey-ua-bakugo-katsuki-is-not-a-monster"
+   ]
+  },
+  {
+   "family": "star wars",
+   "canonical_name": "Star Wars",
+   "origin": {
+    "source": "George Lucas films; prequels to Mandalorian",
+    "year": 1977,
+    "summary": "Quotable dialogue and readable costumes as universal reaction language; prequel lines repeated ritually."
+   },
+   "template_slots": [
+    "character still",
+    "quoted line",
+    "situation label",
+    "counter-line"
+   ],
+   "variants": [
+    {
+     "name": "Prequel Memes",
+     "description": "Episodes I-III scenes/dialogue macros and photoshops.",
+     "match_cues": [
+      "prequel memes",
+      "Obi-Wan",
+      "Anakin",
+      "Palpatine",
+      "Episode III"
+     ]
+    },
+    {
+     "name": "Hello There / General Kenobi",
+     "description": "Greeting call-and-response entrance.",
+     "match_cues": [
+      "hello there",
+      "General Kenobi",
+      "Obi-Wan Grievous"
+     ]
+    },
+    {
+     "name": "I Am the Senate",
+     "description": "Palpatine embodies Senate, petty absolute authority.",
+     "match_cues": [
+      "I am the Senate",
+      "Palpatine chair",
+      "Mace Windu arrest"
+     ]
+    },
+    {
+     "name": "I Have the High Ground",
+     "description": "Elevated-terrain warning before doomed challenge.",
+     "match_cues": [
+      "high ground",
+      "Obi-Wan Anakin lava",
+      "Mustafar duel"
+     ]
+    },
+    {
+     "name": "Execute Order 66",
+     "description": "Clone purge command for betrayals.",
+     "match_cues": [
+      "Order 66",
+      "Palpatine hologram",
+      "clone troopers",
+      "Jedi purge"
+     ]
+    },
+    {
+     "name": "Signature Look of Superiority",
+     "description": "Dooku visual-dictionary caption detached onto smug characters.",
+     "match_cues": [
+      "signature look of superiority",
+      "Count Dooku",
+      "visual dictionary"
+     ]
+    },
+    {
+     "name": "These Are Not the Droids You Are Looking For",
+     "description": "Mind-trick snowclone denying identity.",
+     "match_cues": [
+      "not the droids",
+      "Obi-Wan stormtroopers",
+      "mind trick"
+     ]
+    },
+    {
+     "name": "Baby Yoda / Grogu",
+     "description": "Infant Yoda-species cute reaction.",
+     "match_cues": [
+      "Baby Yoda",
+      "Grogu",
+      "green baby alien"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "reaction",
+    "ritual quote",
+    "greeting",
+    "authority joke"
+   ],
+   "typical_registers": [
+    "ritualistic",
+    "deadpan",
+    "nostalgic"
+   ],
+   "related_families": [
+    "prequel memes"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/subcultures/prequel-memes",
+    "https://knowyourmeme.com/memes/i-am-the-senate",
+    "https://knowyourmeme.com/memes/signature-look-of-superiority"
+   ]
+  },
+  {
+   "family": "xkcd",
+   "canonical_name": "xkcd",
+   "origin": {
+    "source": "Webcomic by Randall Munroe",
+    "year": 2005,
+    "summary": "Stick-figure programming/science comics; edits relabel a precise visual metaphor."
+   },
+   "template_slots": [
+    "panel or diagram",
+    "relabeled object",
+    "tiny load-bearing element",
+    "caption"
+   ],
+   "variants": [
+    {
+     "name": "Dependency / Complex Structure Supported by a Tiny Part",
+     "description": "Infrastructure tower balances on one thankless block, relabeled.",
+     "match_cues": [
+      "xkcd 2347",
+      "Dependency",
+      "tower of blocks",
+      "tiny block",
+      "Nebraska maintainer"
+     ]
+    },
+    {
+     "name": "Little Bobby Tables",
+     "description": "SQL-injection child name, sanitise-inputs lesson.",
+     "match_cues": [
+      "Little Bobby Tables",
+      "DROP TABLE Students",
+      "xkcd 327"
+     ]
+    },
+    {
+     "name": "Duty Calls / Someone Is Wrong on the Internet",
+     "description": "Staying up late because a stranger is wrong.",
+     "match_cues": [
+      "someone is wrong on the internet",
+      "xkcd 386",
+      "Duty Calls"
+     ]
+    },
+    {
+     "name": "Standards",
+     "description": "Competing standards proliferate on unification attempt.",
+     "match_cues": [
+      "xkcd 927",
+      "14 competing standards",
+      "USB chargers"
+     ]
+    },
+    {
+     "name": "Ten Thousand / Lucky 10,000",
+     "description": "Ignorance reframed as daily first discovery.",
+     "match_cues": [
+      "lucky 10000",
+      "xkcd 1053",
+      "Ten Thousand"
+     ]
+    },
+    {
+     "name": "Password Strength",
+     "description": "Memorable passphrase vs hard passwords diagram.",
+     "match_cues": [
+      "xkcd 936",
+      "Password Strength",
+      "correct horse battery staple",
+      "entropy bits"
+     ]
+    },
+    {
+     "name": "Roller Coaster Chess",
+     "description": "Board games played on amusement rides photo fad.",
+     "match_cues": [
+      "roller coaster chess",
+      "board game on ride"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "technical explanation",
+    "fragile-system metaphor",
+    "anti-gatekeeping"
+   ],
+   "typical_registers": [
+    "dry",
+    "nerdy",
+    "deadpan",
+    "wholesome"
+   ],
+   "related_families": [
+    "programming memes",
+    "webcomics"
+   ],
+   "references": [
+    "https://www.explainxkcd.com/wiki/index.php/327",
+    "https://knowyourmeme.com/memes/roller-coaster-chess"
+   ]
+  },
+  {
+   "family": "jiren",
+   "canonical_name": "Jiren the Grey",
+   "origin": {
+    "source": "Dragon Ball Super, Akira Toriyama",
+    "year": 2017,
+    "summary": "Grey muscular near-silent strongest mortal; minimal movement as overwhelming power, later tender dance edits."
+   },
+   "template_slots": [
+    "still or animation",
+    "opponent/caption",
+    "aura label",
+    "song pairing"
+   ],
+   "variants": [
+    {
+     "name": "Stoic Jiren / Arms-Crossed Aura",
+     "description": "Crossed arms/meditating while others fight.",
+     "match_cues": [
+      "Jiren",
+      "grey alien fighter",
+      "arms crossed",
+      "Pride Trooper uniform",
+      "meditating"
+     ]
+    },
+    {
+     "name": "Jiren vs. Goku / Ultra Instinct Wall",
+     "description": "Tournament stills as immovable ceiling.",
+     "match_cues": [
+      "Jiren vs Goku",
+      "Ultra Instinct",
+      "Tournament of Power",
+      "Universe 11"
+     ]
+    },
+    {
+     "name": "Jiren Dancing / I'm So In Love With You",
+     "description": "Fan animations swaying to lovesick song.",
+     "match_cues": [
+      "Jiren dancing",
+      "I'm so in love with you",
+      "Dragon Ball dance"
+     ]
+    },
+    {
+     "name": "Full Power / Limit-Broken Jiren",
+     "description": "Red-orange aura shirtless escalation.",
+     "match_cues": [
+      "full power Jiren",
+      "red aura",
+      "limit broken",
+      "shirtless Jiren"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "final-boss reaction",
+    "power-scaling",
+    "unbothered confidence"
+   ],
+   "typical_registers": [
+    "stoic",
+    "intimidating",
+    "absurdist"
+   ],
+   "related_families": [
+    "dragon ball",
+    "goku"
+   ],
+   "references": [
+    "https://en.wikipedia.org/wiki/Jiren_(Dragon_Ball)",
+    "https://knowyourmeme.com/memes/im-so-in-love-with-you-dragon-ball-dance-jiren-dancing"
+   ]
+  },
+  {
+   "family": "bubbles",
+   "canonical_name": "Bubbles",
+   "origin": {
+    "source": "Trailer Park Boys, played by Mike Smith",
+    "year": 2001,
+    "summary": "Kitty-loving thick-glasses conscience; bewildered face and profane-but-sweet lines."
+   },
+   "template_slots": [
+    "still",
+    "setup caption",
+    "quoted line",
+    "background"
+   ],
+   "variants": [
+    {
+     "name": "Shocked / Confused Bubbles Reaction",
+     "description": "Open-mouthed stare outdoors as blank disbelief.",
+     "match_cues": [
+      "Bubbles",
+      "large glasses",
+      "plaid shirt",
+      "mouth open",
+      "backhoe"
+     ]
+    },
+    {
+     "name": "Kitty-Loving Bubbles",
+     "description": "Protecting/refusing to abandon cats.",
+     "match_cues": [
+      "Bubbles kitty",
+      "my kitty",
+      "Steve French",
+      "kitty on the road"
+     ]
+    },
+    {
+     "name": "Profane Polite Bubbles",
+     "description": "Sweet delivery flipping to blunt profanity.",
+     "match_cues": [
+      "have a nice day",
+      "go fuck yourself",
+      "Bubbles quote"
+     ]
+    },
+    {
+     "name": "Mustard Tiger / Samsquanch Bubbles",
+     "description": "Odd insults and cryptid warnings as recognition quotes.",
+     "match_cues": [
+      "Mustard Tiger",
+      "samsquanch",
+      "Bubbles"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "confused reaction",
+    "quote macro",
+    "wholesome loyalty"
+   ],
+   "typical_registers": [
+    "crude but sweet",
+    "bewildered",
+    "deadpan"
+   ],
+   "related_families": [
+    "trailer park boys",
+    "ricky"
+   ],
+   "references": [
+    "https://screenrant.com/trailer-park-boys-hilarious-bubble-quotes",
+    "https://en.wikiquote.org/wiki/?title=Trailer_Park_Boys&oldid=3500167"
+   ]
+  },
+  {
+   "family": "trading card",
+   "canonical_name": "Fake CCG Cards / Trading Card Meme",
+   "origin": {
+    "source": "Magic/Pokemon/Yu-Gi-Oh card games; card-maker sites",
+    "year": 1993,
+    "summary": "Subject forced into collectible-card frame with name, art, type, stats and rules/flavour text."
+   },
+   "template_slots": [
+    "card name",
+    "artwork",
+    "type/rarity",
+    "stats",
+    "ability text",
+    "flavour text"
+   ],
+   "variants": [
+    {
+     "name": "Fake Magic: The Gathering Card",
+     "description": "Mana cost, type line, rules, power/toughness parody.",
+     "match_cues": [
+      "Magic card frame",
+      "mana cost",
+      "power toughness",
+      "custom MTG card"
+     ]
+    },
+    {
+     "name": "Fake Pokemon Card",
+     "description": "HP, type, attacks, weakness/resistance, Pokedex blurb.",
+     "match_cues": [
+      "Pokemon card",
+      "attack damage",
+      "weakness resistance",
+      "yellow border"
+     ]
+    },
+    {
+     "name": "Fake Yu-Gi-Oh! Monster Card",
+     "description": "Level stars, attribute, ATK/DEF, effect text.",
+     "match_cues": [
+      "Yu-Gi-Oh card",
+      "ATK DEF",
+      "level stars",
+      "monster type"
+     ]
+    },
+    {
+     "name": "You Just Activated My Trap Card",
+     "description": "Duelist fanning cards springs prepared counter.",
+     "match_cues": [
+      "activated my trap card",
+      "fanning cards",
+      "trap card"
+     ]
+    },
+    {
+     "name": "Pot of Greed",
+     "description": "Draw-two pot treated as over-explained loophole.",
+     "match_cues": [
+      "Pot of Greed",
+      "draw two cards",
+      "green pot face"
+     ]
+    },
+    {
+     "name": "Meme Trading Card / Stat Card",
+     "description": "Meme as collectible with rarity/virality stats.",
+     "match_cues": [
+      "meme trading card",
+      "rarity badge",
+      "stats block",
+      "name banner"
+     ]
+    }
+   ],
+   "typical_functions": [
+    "stat roast",
+    "rules-text joke",
+    "collectible parody",
+    "comeback"
+   ],
+   "typical_registers": [
+    "nerdy",
+    "deadpan formal",
+    "nostalgic"
+   ],
+   "related_families": [
+    "pokemon"
+   ],
+   "references": [
+    "https://knowyourmeme.com/memes/fake-ccg-cards"
+   ]
+  }
+ ]
+}

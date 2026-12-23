@@ -1,0 +1,617 @@
+#!/usr/bin/env python3
+"""external-reference family enrichment (oz dec 23 2026).
+
+curated summaries of known meme families/variants (know your meme
+and reputable sources, own words, urls cited in the data file) are
+applied to a collection: family records gain origin / variants /
+template slots / references, members are cue-matched to known
+subtypes from their description text, unmatched members are labeled
+variant-unknown rather than forced, and known variants with no
+members land on an acquisition wishlist. nothing is downloaded.
+"""
+import argparse
+import collections
+import json
+import re
+import threading
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+
+import importlib.util
+from importlib.machinery import SourceFileLoader
+_loader = SourceFileLoader(
+    "describe", str(Path(__file__).parent / "describe"))
+_spec = importlib.util.spec_from_loader("describe", _loader)
+describe = importlib.util.module_from_spec(_spec)
+_loader.exec_module(describe)
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DATA = ROOT / "data" / "family-enrichment.json"
+ENRICH_FIELDS = ("canonical_name", "origin", "template_slots",
+                 "variants", "typical_functions", "typical_registers",
+                 "related_families", "references", "enrichment")
+
+
+def load_json(path, default=None):
+    p = Path(path)
+    if not p.exists():
+        return default
+    return json.loads(p.read_text())
+
+
+def norm(text):
+    text = unicodedata.normalize("NFKD", str(text or ""))
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+_DESC_CACHE = {}
+
+
+def member_text(collection, entry):
+    parts = [entry.get("name"), entry.get("visible_text")]
+    parts += entry.get("keywords") or []
+    cls = entry.get("classification") or {}
+    for tier in ("derived", "v2", "suggested"):
+        sug = (cls.get(tier) or {}).get("suggested") or {}
+        parts += [sug.get("name"), sug.get("archetype"),
+                  sug.get("character"), sug.get("visible_text"),
+                  sug.get("salient_feature")]
+        parts += sug.get("keywords") or []
+    if entry["id"] not in _DESC_CACHE:
+        _DESC_CACHE[entry["id"]] = load_json(
+            Path(collection) / "descriptions" /
+            (entry["id"] + ".json"), None)
+    desc = _DESC_CACHE[entry["id"]]
+    if desc:
+        parts += [desc.get("description"), desc.get("visible_text"),
+                  desc.get("salient"), desc.get("style"),
+                  desc.get("composition"), desc.get("register")]
+        parts += desc.get("characters") or []
+    return " " + norm(" ".join(str(p) for p in parts if p)) + " "
+
+
+def cue_score(text, variant):
+    """specific phrases beat generic words; name hit is strongest."""
+    hits, score = [], 0.0
+    name = norm(variant.get("name"))
+    if name and len(name) > 3 and (" " + name + " ") in text:
+        hits.append(variant["name"])
+        score += 3.0
+    for cue in variant.get("match_cues") or []:
+        c = norm(cue)
+        if not c or c == name:
+            continue
+        if (" " + c + " ") in text:
+            hits.append(cue)
+            # multi-word cues are evidence; single common words weak
+            score += 2.0 if " " in c else 0.75
+    return score, hits
+
+
+def match_member(text, variants):
+    scored = []
+    for v in variants:
+        s, hits = cue_score(text, v)
+        if s > 0:
+            scored.append((s, v, hits))
+    if not scored:
+        return None
+    scored.sort(key=lambda x: -x[0])
+    best, second = scored[0], (scored[1][0] if len(scored) > 1 else 0)
+    # require a specific signal, and a margin over the runner-up
+    if best[0] < 2.0 or best[0] - second < 0.75:
+        return None
+    confidence = min(0.95, 0.55 + 0.1 * best[0])
+    return {"subtype": best[1]["name"],
+            "confidence": round(confidence, 2),
+            "cues": best[2]}
+
+
+# ---- wide template family (oz dec 23 17:38) ----
+# template images are their own family, usable for arbitrary text.
+# wide on purpose: canonical macros plus near-templates (reaction
+# faces with caption space), confidence-labeled, slot geometry per
+# subtype in normalized 0-1 coordinates.
+def _slot(role, x, y, w, h):
+    return {"role": role, "label": role.replace("-", " "),
+            "x": x, "y": y, "w": w, "h": h}
+
+TEMPLATE_SUBTYPES = {
+    "classic-caption-macro": {
+        "description": "image with setup text top, punchline bottom",
+        "slots": [_slot("top-text", .05, .02, .9, .18),
+                  _slot("bottom-text", .05, .8, .9, .18)]},
+    "two-panel-comparison": {
+        "description": "two stacked/side panels with opposed labels",
+        "slots": [_slot("panel-a-label", .05, .05, .9, .12),
+                  _slot("panel-b-label", .05, .55, .9, .12)]},
+    "multi-panel-comic": {
+        "description": "panel sequence, caption or dialogue per panel",
+        "slots": [_slot("panel-1", .03, .03, .44, .2),
+                  _slot("panel-2", .53, .03, .44, .2),
+                  _slot("panel-3", .03, .53, .44, .2),
+                  _slot("panel-4", .53, .53, .44, .2)]},
+    "speech-bubble": {
+        "description": "character with replaceable dialogue bubble",
+        "slots": [_slot("dialogue", .08, .04, .84, .24)]},
+    "label-diagram": {
+        "description": "figures/objects carrying replaceable labels",
+        "slots": [_slot("label-a", .03, .08, .4, .12),
+                  _slot("label-b", .57, .08, .4, .12),
+                  _slot("label-c", .3, .8, .4, .12)]},
+    "chart-diagram": {
+        "description": "chart/flowchart/tier grid with relabelable cells",
+        "slots": [_slot("title", .05, .02, .9, .1),
+                  _slot("cell-labels", .05, .15, .9, .75)]},
+    "sign-choice": {
+        "description": "sign, button or choice prop carrying the text",
+        "slots": [_slot("sign-text", .12, .35, .76, .3)]},
+    "card-frame": {
+        "description": "collectible-card frame: name, art, stats, rules",
+        "slots": [_slot("card-name", .08, .03, .84, .08),
+                  _slot("art", .1, .13, .8, .45),
+                  _slot("rules-text", .1, .68, .8, .22)]},
+    "screenshot-subtitle": {
+        "description": "scene still with subtitle/caption band",
+        "slots": [_slot("subtitle", .05, .82, .9, .15)]},
+    "reaction-face-caption": {
+        "description": "near-template: expressive face with caption space",
+        "slots": [_slot("top-text", .05, .02, .9, .16),
+                  _slot("bottom-text", .05, .82, .9, .16)]},
+    "blank-canvas": {
+        "description": "mostly empty/white base awaiting arbitrary text",
+        "slots": [_slot("free-text", .08, .08, .84, .84)]},
+    "exploitable-still": {
+        "description": "recognizable still reused with replaced caption",
+        "slots": [_slot("caption", .05, .8, .9, .18)]},
+}
+
+_TEMPLATE_CUES = [
+    (r"\btemplate\b|\bmacro\b|\bexploitable\b|\bredraw", 2.0, None),
+    (r"top and bottom|impact font|advice animal", 2.0,
+     "classic-caption-macro"),
+    (r"speech bubble|dialogue bubble|thought bubble", 1.75,
+     "speech-bubble"),
+    (r"trading card|card frame|atk def|mana cost", 1.75, "card-frame"),
+    (r"flowchart|alignment chart|tier list|coordinate plane|"
+     r"\bdiagram\b|\bchart\b", 1.5, "chart-diagram"),
+    (r"two-panel|two panel|split screen|before and after|"
+     r"comparison", 1.25, "two-panel-comparison"),
+    (r"four-panel|multi-panel|comic strip|panel sequence|"
+     r"\bpanels\b", 1.0, "multi-panel-comic"),
+    (r"\blabeled\b|\blabels\b|object label", 1.25, "label-diagram"),
+    (r"blank sign|sign reads|holding a sign|folding table|"
+     r"press(?:ing)? (?:a |the )?button|two buttons", 1.25,
+     "sign-choice"),
+    (r"subtitle|caption at the bottom|text overlay|captioned", 0.75,
+     "screenshot-subtitle"),
+    (r"blank|empty space|plain white background|solid white|"
+     r"minimalist.*white", 0.75, "blank-canvas"),
+]
+
+
+def template_assessment(entry, text, family_names):
+    score, cues, subtype = 0.0, [], None
+    if entry.get("kind") == "template":
+        score += 3.0
+        cues.append("v1 kind template")
+    if entry.get("kind") == "reaction-face":
+        score += 0.75
+        cues.append("reaction-face")
+    for fam in ("comic strip", "manga panel", "trading card", "xkcd"):
+        if fam in family_names:
+            score += 1.0
+            cues.append("format family " + fam)
+    for pattern, weight, sub in _TEMPLATE_CUES:
+        if re.search(pattern, text):
+            score += weight
+            cues.append(pattern.split("|")[0].strip("\\b"))
+            if sub and subtype is None:
+                subtype = sub
+    if not (entry.get("visible_text") or "").strip():
+        score += 0.5
+        cues.append("no baked-in text")
+    if re.search(r"close-up|centered|face fills", text):
+        score += 0.5
+        cues.append("centered/close-up subject")
+    if score < 1.75:
+        return None
+    if subtype is None:
+        subtype = ("reaction-face-caption"
+                   if entry.get("kind") == "reaction-face"
+                   else "exploitable-still")
+    confidence = round(min(0.97, 0.38 + 0.11 * score), 2)
+    return {"subtype": subtype, "confidence": confidence,
+            "score": round(score, 2), "cues": cues,
+            "slots": TEMPLATE_SUBTYPES[subtype]["slots"]}
+
+
+MATCH_PROMPT = """You match reaction images to known meme variants.
+Family: %s (%s)
+Known variants (name: description; cues):
+%s
+
+For each image description below, assign the ONE variant it clearly
+is, or "variant-unknown" if none clearly fits. Generic presence of
+the character/franchise is NOT enough: the description must show the
+variant's specific pose, text, composition or situation. When in
+doubt, variant-unknown. Confidence honest 0.0-1.0.
+
+Answer ONLY a JSON object, no markdown fence:
+{"<id>":{"subtype":"<variant name or variant-unknown>",
+"confidence":0.8}, ...}
+"""
+
+
+def match_pass(collection, data_path=DEFAULT_DATA,
+               model="gemini-3.1-flash-lite", batch=25, log=print):
+    """model-matched subtype assignment, resumable per family."""
+    collection = Path(collection)
+    data = load_json(data_path, {})
+    records = {r["family"]: r for r in data.get("families", [])}
+    fams = {f["family"]: f for f in load_json(
+        collection / "families.json", {}).get("families", [])}
+    catalog = load_json(collection / "classified-catalog.json", {})
+    by_id = {a["id"]: a for a in catalog.get("archetypes", [])}
+    out_path = collection / "subtype-matches.json"
+    matches = load_json(out_path, {})
+    jobs = []
+    for name, rec in records.items():
+        fam = fams.get(name)
+        if not fam:
+            continue
+        have = matches.get(name, {})
+        todo = [m for m in fam.get("members") or [] if m not in have]
+        for i in range(0, len(todo), batch):
+            jobs.append((name, rec, todo[i:i + batch]))
+    pool = describe.KeyPool(min_interval=4.0)
+    log(f"match: {len(jobs)} batches, {len(pool)} keys", flush=True)
+    lock = threading.Lock()
+    done = [0]
+
+    def work(args):
+        slot, (name, rec, chunk) = args
+        variant_lines = "\n".join(
+            f"- {v['name']}: {v.get('description', '')} "
+            f"cues: {', '.join(v.get('match_cues') or [])}"
+            for v in rec.get("variants") or [])
+        items = []
+        for mid in chunk:
+            entry = by_id.get(mid, {"id": mid})
+            desc = load_json(collection / "descriptions" /
+                             (mid + ".json"), {}) or {}
+            items.append(
+                f"ID {mid}\nname: {entry.get('name')}\n"
+                f"{(desc.get('description') or '')[:900]}\n"
+                f"visible_text: {(desc.get('visible_text') or '')[:200]}\n"
+                f"characters: {', '.join(desc.get('characters') or [])}")
+        prompt = (MATCH_PROMPT % (name, rec.get("canonical_name"),
+                                  variant_lines)
+                  + "\nIMAGES:\n" + "\n\n".join(items))
+        valid = {v["name"] for v in rec.get("variants") or []}
+        models = [model] + [m for m in describe.MODELS_FALLBACK
+                            if m != model]
+        last = None
+        for attempt in range(len(pool) * 2):
+            use = models[min(attempt // len(pool), len(models) - 1)]
+            try:
+                text, _ = pool.call((slot + attempt) % len(pool), use,
+                                    [{"text": prompt}],
+                                    max_tokens=8000)
+                obj = describe.parse_json_obj(text) or {}
+                got = {}
+                for mid in chunk:
+                    rec_m = obj.get(mid)
+                    if not isinstance(rec_m, dict):
+                        continue
+                    sub = rec_m.get("subtype")
+                    if sub != "variant-unknown" and sub not in valid:
+                        continue
+                    try:
+                        conf = round(max(0.0, min(
+                            1.0, float(rec_m.get("confidence", 0.5)))), 2)
+                    except Exception:
+                        conf = 0.5
+                    got[mid] = {
+                        "subtype": sub, "confidence": conf,
+                        "model": use,
+                        "date": datetime.now(timezone.utc).isoformat()}
+                with lock:
+                    matches.setdefault(name, {}).update(got)
+                    out_path.write_text(json.dumps(matches, indent=1))
+                    done[0] += len(got)
+                    log(f"match {name} batch got {len(got)}/"
+                        f"{len(chunk)} total {done[0]}", flush=True)
+                return len(got)
+            except Exception as e:
+                last = e
+                time.sleep(8)
+        log(f"match FAIL {name}: {str(last)[:140]}", flush=True)
+        return 0
+
+    with ThreadPoolExecutor(max_workers=len(pool)) as ex:
+        list(ex.map(work, [(i % len(pool), j)
+                           for i, j in enumerate(jobs)]))
+    total = sum(len(v) for v in matches.values())
+    known = sum(1 for v in matches.values() for m in v.values()
+                if m["subtype"] != "variant-unknown")
+    log(f"match done: {known}/{total} matched to known subtype")
+    return matches
+
+
+def apply_enrichment(collection, data_path=DEFAULT_DATA, log=print):
+    collection = Path(collection)
+    data = load_json(data_path, {})
+    records = {r["family"]: r for r in data.get("families", [])}
+    fams_doc = load_json(collection / "families.json", {"families": []})
+    catalog = load_json(collection / "classified-catalog.json", {})
+    entries = catalog.get("archetypes", [])
+    by_id = {a["id"]: a for a in entries}
+    by_cluster = {a["cluster"]: a["id"] for a in entries
+                  if a.get("is_canonical")}
+    now = datetime.now(timezone.utc).isoformat()
+
+    model_matches = load_json(
+        collection / "subtype-matches.json", {})
+    # subtype assignments per canonical id
+    assignments = collections.defaultdict(list)
+    wishlist, coverage = [], {}
+    for fam in fams_doc["families"]:
+        rec = records.get(fam["family"])
+        if not rec:
+            continue
+        variants = rec.get("variants") or []
+        member_ids = fam.get("members") or []
+        variant_members = {v["name"]: [] for v in variants}
+        unknown = 0
+        for mid in member_ids:
+            entry = by_id.get(mid)
+            if not entry:
+                continue
+            mm = (model_matches.get(fam["family"]) or {}).get(mid)
+            if mm and mm.get("subtype") != "variant-unknown":
+                variant_members[mm["subtype"]].append(mid)
+                assignments[mid].append({
+                    "family": fam["family"], "kind": fam["kind"],
+                    "subtype": mm["subtype"],
+                    "confidence": mm.get("confidence"),
+                    "provenance": {
+                        "via": "kym-informed-model-match",
+                        "model": mm.get("model"),
+                        "references": rec.get("references") or [],
+                        "date": mm.get("date") or now}})
+                continue
+            if mm:
+                # model adjudicated unknown; do not let weak cues
+                # override it
+                unknown += 1
+                assignments[mid].append({
+                    "family": fam["family"], "kind": fam["kind"],
+                    "subtype": "variant-unknown",
+                    "confidence": mm.get("confidence"),
+                    "provenance": {
+                        "via": "kym-informed-model-match",
+                        "model": mm.get("model"),
+                        "references": rec.get("references") or [],
+                        "date": mm.get("date") or now}})
+                continue
+            m = match_member(member_text(collection, entry), variants)
+            if m:
+                variant_members[m["subtype"]].append(mid)
+                assignments[mid].append({
+                    "family": fam["family"], "kind": fam["kind"],
+                    "subtype": m["subtype"],
+                    "confidence": m["confidence"],
+                    "provenance": {
+                        "via": "kym-informed-cue-match",
+                        "cues": m["cues"],
+                        "references": rec.get("references") or [],
+                        "date": now}})
+            else:
+                unknown += 1
+                assignments[mid].append({
+                    "family": fam["family"], "kind": fam["kind"],
+                    "subtype": "variant-unknown", "confidence": None,
+                    "provenance": {
+                        "via": "kym-informed-cue-match",
+                        "cues": [],
+                        "references": rec.get("references") or [],
+                        "date": now}})
+        enriched_variants = []
+        for v in variants:
+            members = variant_members[v["name"]]
+            ev = {k: v.get(k) for k in
+                  ("name", "description", "functions", "registers",
+                   "match_cues") if v.get(k) is not None}
+            ev["member_ids"] = members
+            ev["member_count"] = len(members)
+            enriched_variants.append(ev)
+            if not members:
+                wishlist.append({
+                    "family": fam["family"], "kind": fam["kind"],
+                    "variant": v["name"],
+                    "description": v.get("description"),
+                    "references": rec.get("references") or []})
+        matched = len(member_ids) - unknown
+        coverage[fam["family"]] = {
+            "members": len(member_ids), "matched": matched,
+            "variant_unknown": unknown,
+            "variants_known": len(variants),
+            "variants_present": sum(1 for v in enriched_variants
+                                    if v["member_count"])}
+        fam["canonical_name"] = rec.get("canonical_name")
+        fam["origin"] = rec.get("origin")
+        fam["template_slots"] = rec.get("template_slots") or []
+        fam["variants"] = enriched_variants
+        fam["typical_functions"] = rec.get("typical_functions") or []
+        fam["typical_registers"] = rec.get("typical_registers") or []
+        fam["related_families"] = rec.get("related_families") or []
+        fam["references"] = rec.get("references") or []
+        fam["enrichment"] = {
+            "via": "external-reference-summary",
+            "date": now, "coverage": coverage[fam["family"]]}
+
+    # wide template family over the whole corpus (oz dec 23 17:38)
+    template_refs = ["https://knowyourmeme.com/memes/bottom-text",
+                     "https://en.wikipedia.org/wiki/Image_macro"]
+    subtype_members = {name: [] for name in TEMPLATE_SUBTYPES}
+    template_members = []
+    for a in entries:
+        if not a.get("is_canonical"):
+            continue
+        fam_names = {f.get("family") for f in a.get("families") or []}
+        assess = template_assessment(
+            a, member_text(collection, a), fam_names)
+        if not assess:
+            continue
+        template_members.append(a["id"])
+        subtype_members[assess["subtype"]].append(a["id"])
+        assignments[a["id"]].append({
+            "family": "template", "kind": "format",
+            "subtype": assess["subtype"],
+            "confidence": assess["confidence"],
+            "slots": assess["slots"],
+            "provenance": {"via": "template-cue-derivation",
+                           "cues": assess["cues"],
+                           "score": assess["score"],
+                           "references": template_refs,
+                           "date": now}})
+        # slot geometry also on the entry for arbitrary-text use
+        a["template"] = {"subtype": assess["subtype"],
+                         "confidence": assess["confidence"],
+                         "slots": assess["slots"]}
+    for a in entries:
+        if not a.get("is_canonical"):
+            canon = by_cluster.get(a.get("cluster"))
+            src = by_id.get(canon) if canon else None
+            if src and src.get("template"):
+                a["template"] = src["template"]
+    template_variants = []
+    for name, spec in TEMPLATE_SUBTYPES.items():
+        members = subtype_members[name]
+        template_variants.append({
+            "name": name, "description": spec["description"],
+            "slots": spec["slots"], "member_ids": members,
+            "member_count": len(members)})
+    coverage["template"] = {
+        "members": len(template_members),
+        "matched": len(template_members), "variant_unknown": 0,
+        "variants_known": len(TEMPLATE_SUBTYPES),
+        "variants_present": sum(1 for v in template_variants
+                                if v["member_count"])}
+    template_fam = {
+        "family": "template", "kind": "format", "role": "family",
+        "members": template_members, "size": len(template_members),
+        "canonical_name": "Template / image macro",
+        "origin": {"source": "image-macro generator culture",
+                   "year": 2007,
+                   "summary": "reusable base image with replaceable "
+                              "text zones; wide family incl. "
+                              "near-templates, confidence-labeled"},
+        "template_slots": ["top-text", "bottom-text", "caption",
+                           "labels", "panel text"],
+        "variants": template_variants,
+        "typical_functions": ["arbitrary text", "captioning",
+                              "comparison", "labeling"],
+        "typical_registers": ["any"],
+        "related_families": ["comic strip", "trading card", "xkcd"],
+        "references": template_refs,
+        "enrichment": {"via": "template-cue-derivation", "date": now,
+                       "coverage": coverage["template"]}}
+    fams_doc["families"] = [f for f in fams_doc["families"]
+                            if f["family"] != "template"]
+    fams_doc["families"].append(template_fam)
+
+    fams_doc["generated_at"] = now
+    (collection / "families.json").write_text(
+        json.dumps(fams_doc, indent=1))
+
+    # catalog overlay; non-canonical entries inherit their canonical
+    n_labeled = 0
+    for a in entries:
+        canon = a["id"] if a.get("is_canonical") else \
+            by_cluster.get(a.get("cluster"))
+        subs = assignments.get(canon) if canon else None
+        if subs:
+            a["subtypes"] = subs
+            n_labeled += 1
+        elif "subtypes" in a:
+            del a["subtypes"]
+    (collection / "classified-catalog.json").write_text(
+        json.dumps(catalog, indent=1))
+    stubs = load_json(collection / "catalog-stubs.json", None)
+    stub_entries = []
+    if isinstance(stubs, dict) and "archetypes" in stubs:
+        stub_entries = stubs["archetypes"]
+    elif isinstance(stubs, list):
+        stub_entries = stubs
+    for s in stub_entries:
+        src = by_id.get(s.get("id"))
+        if src and src.get("subtypes"):
+            s["subtypes"] = src["subtypes"]
+        elif "subtypes" in s:
+            del s["subtypes"]
+        if src and src.get("template"):
+            s["template"] = src["template"]
+        elif "template" in s:
+            del s["template"]
+    if stub_entries:
+        (collection / "catalog-stubs.json").write_text(
+            json.dumps(stubs, indent=1))
+
+    total_members = sum(c["members"] for k, c in coverage.items()
+                        if k != "template")
+    total_matched = sum(c["matched"] for k, c in coverage.items()
+                        if k != "template")
+    report = {
+        "generated_at": now,
+        "families_enriched": len(coverage),
+        "template_family": {
+            "members": len(template_members),
+            "subtypes": {v["name"]: v["member_count"]
+                         for v in template_variants}},
+        "members_in_enriched_families": total_members,
+        "members_matched_to_subtype": total_matched,
+        "members_variant_unknown": total_members - total_matched,
+        "catalog_entries_labeled": n_labeled,
+        "coverage": coverage,
+        "wishlist": wishlist,
+        "note": "known variants with no members; acquisition is "
+                "oz's call, nothing downloaded",
+    }
+    (collection / "family-enrichment-report.json").write_text(
+        json.dumps(report, indent=1))
+    (collection / "acquisition-wishlist.json").write_text(
+        json.dumps({"generated_at": now, "wishlist": wishlist},
+                   indent=1))
+    log(f"enrich: {len(coverage)} families, "
+        f"{total_matched}/{total_members} members matched to a "
+        f"known subtype, {len(wishlist)} wishlist variants")
+    return report
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("apply")
+    p.add_argument("--collection", required=True)
+    p.add_argument("--data", default=str(DEFAULT_DATA))
+    p = sub.add_parser("match")
+    p.add_argument("--collection", required=True)
+    p.add_argument("--data", default=str(DEFAULT_DATA))
+    p.add_argument("--model", default="gemini-3.1-flash-lite")
+    p.add_argument("--batch", type=int, default=25)
+    args = ap.parse_args()
+    if args.cmd == "apply":
+        apply_enrichment(args.collection, args.data)
+    elif args.cmd == "match":
+        match_pass(args.collection, args.data, model=args.model,
+                   batch=args.batch)
+
+
+if __name__ == "__main__":
+    main()
