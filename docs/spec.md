@@ -325,3 +325,33 @@ capture, and `descriptions-digest.md` (sample + stats + family
 proposals) so tacitus does its own pattern pass and disagreements
 with model taxonomy are flagged for oz ratification, not silently
 resolved.
+
+## slice 6: contextual retrieval labels + embeddings (oz dec 23 2026)
+
+oz: "now things just need to be labeled in such a way that it can
+easily be pulled out contextually for the thing." descriptions are
+the rich source; v1 montage labels were partly wrong, so retrieval
+labels derive from description text only (`tools/retrieve label`,
+batch, resumable per image, provenance): function (the 18-move
+vocabulary), register, target, intensity, situational tags (when
+you'd send it: someone-lying, awkward-silence, victory-lap...),
+keywords. overlay precedence in core: corrected > derived > v2 >
+v1. variants inherit canonical labels.
+
+embedding index (`tools/retrieve embed`): gemini-embedding-001,
+256 dims, RETRIEVAL_DOCUMENT/QUERY task types, over
+description+visible text+characters+families+labels; incremental
+by text hash; model/dims/task stamped in the index so spaces never
+silently mix. nvidia embed gate still off dec 23; harness embed is
+the same gemini provider. `tools/retrieve query "<context>"` =
+semantic nearest + label rerank (situation/keyword hits), why-this
+shown per candidate.
+
+app wiring: live + chat-log scoring use derived labels,
+situational-tag matching, and description token overlap when the
+collection tier is loaded; semantic scores apply when an index +
+query vector are reachable (`opts.semantic`), otherwise the label
+path carries it — agnostic principle, degrade per signal, seed
+always works. evaluation: 30 context prompts, top-3 relevance
+judged against descriptions, new retrieval vs pre-label heuristic
+baseline (`tools/retrieve eval`).

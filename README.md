@@ -118,6 +118,27 @@ pairs that might be synonyms but aren't obviously so land in
 `synonym-ambiguities.json` for human ratification instead of being
 silently merged.
 
+
+## contextual retrieval
+
+```
+tools/retrieve label --collection ~/workspace/reaction-prosthesis-collection
+tools/retrieve merge --collection ~/workspace/reaction-prosthesis-collection
+tools/retrieve embed --collection ~/workspace/reaction-prosthesis-collection
+tools/retrieve query --collection ~/workspace/reaction-prosthesis-collection "he is lying to my face"
+```
+
+retrieval labels derived from description text only (no new vision
+pass): function, register, target, intensity, situational tags
+(when you'd send it), keywords — batch, resumable, provenance per
+image in `labels/`, merged as `classification.derived` overlay
+(precedence corrected > derived > v2 > v1). the embedding index
+(`embeddings.json`, gemini-embedding-001 256d, model/dims stamped,
+incremental by text hash) powers semantic context matching with
+label rerank; the app scores situational tags + description
+overlap when the collection tier is loaded and applies semantic
+scores when an index is reachable, degrading per signal otherwise.
+
 ## run
 
 any static server over this directory:
@@ -175,6 +196,7 @@ conclusion.
 - `tools/classify` — batched montage classification (above).
 - `tools/group` — per-image identity, family verification, merge.
 - `tools/describe` — description-first pipeline (stage 1 descriptions, stage 2 taxonomy).
+- `tools/retrieve` — retrieval labels + embedding index + context query/eval.
 - `tools/corrections` — ratify/groups capture pages + apply.
 - `server/dev-server.py` — tiny static dev server.
 - `scripts/` — static-fallback builder, catalog/asset generators.
