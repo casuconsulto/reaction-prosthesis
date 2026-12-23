@@ -195,7 +195,12 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
           <input type="file" id="catalog-import" accept="application/json" hidden>
         </label>
       </div>
-      <p class="note">export includes your imported templates (with image data) and corrections. import merges by id.</p>
+      <p class="note">export includes your imported templates (with image data) and corrections. import merges by id; partial entries (classification without images, families without classification) are fine — the pool works with what's there.</p>
+      <div class="row">
+        <input type="url" id="catalog-url" placeholder="catalog json url (optional tier)" aria-label="catalog json url">
+        <button type="button" id="catalog-url-load">load / refresh</button>
+      </div>
+      <p class="note">a catalog url merges over the seed pool and can refresh mid-session; corrections and imported images are preserved. unreachable just means seed + imported.</p>
     </details>
     <p class="status" id="import-status" role="status"></p>
     <ul class="failures" id="import-failures" hidden></ul>
@@ -2774,8 +2779,11 @@ window.RP_CATALOG = {
   "use strict";
 
   var FUNCTIONS = ["agree", "mock", "deflect", "escalate", "concede",
-    "callout", "self-own", "celebrate", "cope"];
-  var REGISTERS = ["wholesome", "deadpan", "unhinged", "spicy", "in-group"];
+    "callout", "self-own", "celebrate", "cope", "disbelief",
+    "approval", "disgust", "confusion", "threat", "affection",
+    "dismissal", "panic", "calm"];
+  var REGISTERS = ["wholesome", "deadpan", "unhinged", "spicy",
+    "in-group", "crude", "absurd"];
   var TARGETS = ["self", "them", "situation", "nobody"];
 
   var EMOTION_WORDS = ["love", "hate", "angry", "furious", "amazing",
@@ -2863,10 +2871,125 @@ window.RP_CATALOG = {
     if (catalog) {
       var best = rankCandidates(catalog, { context: text }, {})[0];
       if (best && best.score >= 4) {
-        score += 1; reasons.push("strong archetype match: " + best.archetype.name);
+        score += 1; reasons.push("strong archetype match: " +
+          (best.archetype.name || best.archetype.id));
       }
     }
     return { score: score, reasons: reasons, silent: score < 2 };
+  }
+
+
+  /* ---------- tiered catalog (oz dec 22 2026) ----------
+     use what's available, agnostic to whether the data store is
+     in flight or fully set up; if things change mid-operation it
+     still functions with what it's got. tiers: seed archetypes
+     always present -> classified collection merged when reachable
+     -> archetype families / corrections overlay when present.
+     every field beyond id is optional; partial classification,
+     missing archetype family, and unratified labels are
+     first-class. scoring degrades per missing signal. */
+
+  function present(v) {
+    return v !== undefined && v !== null && v !== "" &&
+      !(Array.isArray(v) && v.length === 0);
+  }
+
+  // one raw entry from any tier -> scorer-shaped entry, or null if
+  // it has no usable identity. classification overlay precedence:
+  // oz-corrected > identity v2 suggested > v1 suggested > top-level.
+  function normalizeEntry(raw, source) {
+    if (!raw || typeof raw !== "object") return null;
+    var id = raw.id || (raw.hash ? "imported-" + String(raw.hash).slice(0, 12)
+                                  : null);
+    if (!id) return null;
+    var cls = raw.classification || {};
+    var v2 = (cls.v2 && cls.v2.suggested) || {};
+    var corrected = cls.corrected || {};
+    function pick(field) {
+      if (present(corrected[field])) return corrected[field];
+      if (present(v2[field])) return v2[field];
+      if (present(raw[field])) return raw[field];
+      if (cls.suggested && present(cls.suggested[field])) {
+        return cls.suggested[field];
+      }
+      return undefined;
+    }
+    var name = pick("name") || v2.archetype || raw.name || null;
+    var family = raw.archetype && typeof raw.archetype === "object"
+      ? raw.archetype : null;
+    return {
+      id: id,
+      name: name ? String(name) : null,
+      kind: pick("kind") || "other",
+      functions: pick("functions") || [],
+      register: pick("register") || null,
+      target: pick("target") || null,
+      intensity: present(pick("intensity")) ? pick("intensity") : null,
+      keywords: pick("keywords") || [],
+      visible_text: pick("visible_text") || "",
+      slots: raw.slots || [],
+      slotPreset: raw.slotPreset || null,
+      panels: raw.panels || null,
+      palette: raw.palette || null,
+      imageHref: raw.imageHref || raw.image || null,
+      thumbnail: raw.thumbnail || null,
+      archetypeFamily: family,
+      ratified: !!cls.ratified,
+      confidence: present(pick("confidence")) ? pick("confidence") : null,
+      source: source || raw.source || "catalog",
+      raw: raw
+    };
+  }
+
+  function normalizeCatalog(list, source) {
+    var out = [];
+    (list || []).forEach(function (raw) {
+      var e = normalizeEntry(raw, source);
+      if (e) out.push(e);
+    });
+    return out;
+  }
+
+  // merge tiers by id; later tiers win field-by-field only where
+  // they actually carry a value, so a partial overlay never erases
+  // a fuller earlier entry. local state (corrections) lives
+  // outside the catalog and is untouched by a mid-session re-merge.
+  function mergeCatalogs() {
+    var byId = {}, order = [];
+    Array.prototype.forEach.call(arguments, function (tier) {
+      (tier || []).forEach(function (entry) {
+        if (!entry || !entry.id) return;
+        if (!byId[entry.id]) {
+          byId[entry.id] = Object.assign({}, entry);
+          order.push(entry.id);
+          return;
+        }
+        var cur = byId[entry.id];
+        Object.keys(entry).forEach(function (k) {
+          if (k === "raw") {
+            cur.raw = Object.assign({}, cur.raw || {}, entry.raw || {});
+          } else if (present(entry[k])) {
+            cur[k] = entry[k];
+          }
+        });
+      });
+    });
+    return order.map(function (id) { return byId[id]; });
+  }
+
+  // one candidate per archetype family in a ranked list: the best
+  // instance represents the family, siblings follow after all
+  // distinct families. entries without a family are their own.
+  function dedupeByFamily(ranked) {
+    var seen = {}, first = [], rest = [];
+    ranked.forEach(function (r) {
+      var fam = r.archetype.archetypeFamily;
+      var key = fam ? (fam.id || fam.name) : null;
+      if (key && seen[key]) { rest.push(r); return; }
+      if (key) seen[key] = true;
+      first.push(r);
+    });
+    return first.concat(rest);
   }
 
   /* ---------- transparent scorer ---------- */
@@ -2885,7 +3008,16 @@ window.RP_CATALOG = {
       score += hits.length * 2;
       why.push("keywords: " + hits.join(", "));
     }
-    if (opts.intent && a.functions.indexOf(opts.intent) >= 0) {
+    if (a.archetypeFamily && a.archetypeFamily.name &&
+        context.indexOf(a.archetypeFamily.name.toLowerCase()) >= 0) {
+      score += 3; why.push("archetype: " + a.archetypeFamily.name);
+    }
+    if (a.visible_text &&
+        context.indexOf(String(a.visible_text).toLowerCase()) >= 0 &&
+        a.visible_text.length >= 4) {
+      score += 2; why.push("visible text match");
+    }
+    if (opts.intent && (a.functions || []).indexOf(opts.intent) >= 0) {
       score += 4; why.push("function: " + opts.intent);
     }
     if (opts.register && a.register === opts.register) {
@@ -2894,7 +3026,7 @@ window.RP_CATALOG = {
     if (opts.target && a.target === opts.target) {
       score += 1.5; why.push("target: " + opts.target);
     }
-    if (opts.intensity) {
+    if (opts.intensity && a.intensity != null) {
       var d = Math.abs(a.intensity - opts.intensity);
       if (d === 0) { score += 1; why.push("intensity match"); }
       else if (d >= 3) { score -= 1.5; why.push("intensity far off"); }
@@ -2912,12 +3044,13 @@ window.RP_CATALOG = {
   }
 
   function rankCandidates(catalog, opts, corrections) {
-    return catalog.map(function (a) {
+    var ranked = (catalog || []).map(function (a) {
       return scoreArchetype(a, opts, corrections);
     }).sort(function (x, y) {
       return y.score - x.score ||
-        x.archetype.id.localeCompare(y.archetype.id);
+        String(x.archetype.id).localeCompare(String(y.archetype.id));
     });
+    return dedupeByFamily(ranked);
   }
 
   /* ---------- slot text ---------- */
@@ -2942,7 +3075,7 @@ window.RP_CATALOG = {
     var phrase = extractPhrase(contextText);
     var used = false;
     var out = {};
-    a.slots.forEach(function (s) {
+    (a.slots || []).forEach(function (s) {
       if (s.default && s.default.indexOf("{text}") >= 0) {
         out[s.role] = s.default.replace("{text}", phrase);
         used = true;
@@ -2950,7 +3083,7 @@ window.RP_CATALOG = {
         out[s.role] = s.default || "";
       }
     });
-    if (!used && a.slots.length && phrase) {
+    if (!used && (a.slots || []).length && phrase) {
       out[a.slots[0].role] = phrase;
     }
     return out;
@@ -3127,6 +3260,8 @@ window.RP_CATALOG = {
     rankCandidates: rankCandidates, extractPhrase: extractPhrase,
     fillSlots: fillSlots, assignBeats: assignBeats,
     wrapText: wrapText, fitText: fitText,
+    normalizeEntry: normalizeEntry, normalizeCatalog: normalizeCatalog,
+    mergeCatalogs: mergeCatalogs, dedupeByFamily: dedupeByFamily,
     fitWithin: fitWithin, cleanImportName: cleanImportName,
     importDedupeKey: importDedupeKey, planImport: planImport,
     keepGifAsIs: keepGifAsIs
@@ -3259,7 +3394,7 @@ window.RP_CATALOG = {
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w +
       " " + h + '" width="' + w + '" height="' + h + '" role="img" ' +
-      'aria-label="' + esc(a.name) + '"><defs>' + PATTERNS + "</defs>" +
+      'aria-label="' + esc(a.name || a.id) + '"><defs>' + PATTERNS + "</defs>" +
       '<rect width="' + w + '" height="' + h + '" fill="#101418"/>' +
       body + "</svg>";
   }
@@ -3283,12 +3418,29 @@ window.RP_CATALOG = {
   var esc = render.esc;
 
   var seedCatalog = [];
+  var remoteCatalog = [];      // classified collection tier, partial ok
   var imported = [];           // archetype-shaped, with imageHref
   var corrections = loadCorrections();
   var selectedIntent = "", selectedRegister = "";
   var chatAssigned = null;     // last storyboard state
 
-  function catalog() { return seedCatalog.concat(imported); }
+  // tiered catalog (oz dec 22): seed always present, classified
+  // collection merged when reachable, families/corrections overlay
+  // when present. re-merging mid-session never touches corrections
+  // or imported images; partial entries are first-class.
+  function catalog() {
+    return core.mergeCatalogs(
+      core.normalizeCatalog(seedCatalog, "seed"),
+      core.normalizeCatalog(remoteCatalog, "collection"),
+      core.normalizeCatalog(imported, "imported"));
+  }
+  function catalogStatus() {
+    return seedCatalog.length + " seed archetypes" +
+      (remoteCatalog.length
+        ? " + " + remoteCatalog.length + " collection entries" : "") +
+      (imported.length ? " + " + imported.length + " imported" : "") +
+      " loaded.";
+  }
 
   /* ---------- persistence ---------- */
   function loadCorrections() {
@@ -3467,7 +3619,7 @@ window.RP_CATALOG = {
       var card = document.createElement("article");
       card.className = "card";
       card.innerHTML =
-        "<h3>" + esc(a.name) + "</h3>" +
+        "<h3>" + esc(a.name || a.id) + "</h3>" +
         '<p class="meta">' + esc(a.functions.join(" · ")) + " — " +
         esc(a.register) + ", aimed at " + esc(a.target) +
         ", intensity " + a.intensity + "/5 · score " +
@@ -3502,8 +3654,8 @@ window.RP_CATALOG = {
         } else if (act === "up" || act === "down" || act === "notThis") {
           correct(a.id, act);
           status.textContent = act === "up"
-            ? "noted — " + a.name + " weighs more next time."
-            : "noted — " + a.name + " weighs less next time." +
+            ? "noted — " + (a.name || a.id) + " weighs more next time."
+            : "noted — " + (a.name || a.id) + " weighs less next time." +
               (act === "notThis" ? " re-rolling…" : "");
           if (act === "notThis") runLive();
         }
@@ -3570,7 +3722,7 @@ window.RP_CATALOG = {
       el.innerHTML = head +
         '<div class="preview">' +
         render.buildSvg(a, entry.slotText) + "</div>" +
-        '<p class="meta">' + esc(a.name) + " · candidate " +
+        '<p class="meta">' + esc(a.name || a.id) + " · candidate " +
         ((entry.pick % entry.candidates.length) + 1) + " of " +
         entry.candidates.length + "</p>" + whyHtml(cand.why) +
         slotFieldsHtml(a, entry.slotText) +
@@ -3659,7 +3811,7 @@ window.RP_CATALOG = {
       var cand = entry.candidates[entry.pick % entry.candidates.length];
       return "<section>" + head +
         render.buildSvg(cand.archetype, entry.slotText) +
-        "<p>" + esc(cand.archetype.name) + " · " +
+        "<p>" + esc(cand.archetype.name || cand.archetype.id) + " · " +
         esc(cand.why.join("; ")) + "</p></section>";
     }).join("\n");
     var html = "<!doctype html><html lang=\"en\"><head><meta charset=" +
@@ -3670,7 +3822,7 @@ window.RP_CATALOG = {
       "svg{width:100%;height:auto;border-radius:12px}" +
       "section{margin:28px 0}</style></head><body>" +
       "<h1>reaction storyboard</h1><p>generated " + stamp +
-      " by reaction-prosthesis</p>" + body + "<!-- static fallback built 2026-12-22T04:08:43.757Z from commit d130198 -->
+      " by reaction-prosthesis</p>" + body + "<!-- static fallback built 2026-12-23T00:22:42.361Z from commit cc14919 -->
 </body></html>";
     download(new Blob([html], { type: "text/html" }),
       "reaction-storyboard.html");
@@ -3952,10 +4104,17 @@ window.RP_CATALOG = {
       var incoming = payload.imported || payload.archetypes || [];
       var byId = {};
       imported.forEach(function (t) { byId[t.id] = t; });
+      var partial = [];
       incoming.forEach(function (t) {
-        if (t && t.id && t.imageHref) byId[t.id] = t;
+        if (!t || !(t.id || t.hash)) return;
+        if (t.imageHref) byId[t.id] = t;
+        else partial.push(t);  // partial classification is fine
       });
       imported = Object.keys(byId).map(function (k) { return byId[k]; });
+      remoteCatalog = core.mergeCatalogs(
+        core.normalizeCatalog(remoteCatalog, "collection"),
+        core.normalizeCatalog(partial, "collection"))
+        .map(function (e) { return e.raw; });
       if (payload.corrections) {
         corrections = Object.assign({}, corrections, payload.corrections);
         saveCorrections();
@@ -3967,10 +4126,34 @@ window.RP_CATALOG = {
     }).then(function () {
       renderImported();
       $("#import-status").textContent =
-        "catalog imported and merged by id.";
+        "catalog imported and merged by id. " + catalogStatus();
     }).catch(function (e) {
       $("#import-status").textContent = "catalog import failed: " +
         e.message;
+    });
+  }
+
+  function loadCatalogUrl(url) {
+    if (!url) return;
+    $("#import-status").textContent = "loading catalog…";
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).then(function (payload) {
+      var incoming = payload.archetypes || payload.imported || payload;
+      remoteCatalog = core.mergeCatalogs(
+        core.normalizeCatalog(remoteCatalog, "collection"),
+        core.normalizeCatalog(incoming, "collection"))
+        .map(function (e) { return e.raw; });
+      try { localStorage.setItem("rp-catalog-url", url); } catch (e) {}
+      $("#import-status").textContent =
+        "catalog merged from url. " + catalogStatus();
+      $("#live-status").textContent = catalogStatus();
+    }).catch(function (e) {
+      // unreachable tier degrades to what's already loaded
+      $("#import-status").textContent =
+        "catalog url unreachable (" + e.message +
+        ") — working with what's loaded. " + catalogStatus();
     });
   }
 
@@ -4040,6 +4223,12 @@ window.RP_CATALOG = {
       if (e.target.files[0]) importCatalog(e.target.files[0]);
       e.target.value = "";
     });
+    var urlInput = $("#catalog-url");
+    try { urlInput.value = localStorage.getItem("rp-catalog-url") || ""; }
+    catch (e) {}
+    $("#catalog-url-load").addEventListener("click", function () {
+      loadCatalogUrl(urlInput.value.trim());
+    });
 
     var catalogReady = window.RP_CATALOG
       ? Promise.resolve(window.RP_CATALOG)
@@ -4052,9 +4241,8 @@ window.RP_CATALOG = {
     }).then(function (stored) {
       imported = stored;
       renderImported();
-      $("#live-status").textContent = seedCatalog.length +
-        " seed archetypes loaded" +
-        (imported.length ? " + " + imported.length + " imported." : ".");
+      $("#live-status").textContent = catalogStatus();
+      if (urlInput.value.trim()) loadCatalogUrl(urlInput.value.trim());
     }).catch(function (e) {
       $("#live-status").textContent = "catalog failed to load: " +
         e.message;

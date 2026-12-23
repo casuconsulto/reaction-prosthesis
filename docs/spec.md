@@ -164,12 +164,118 @@ small slice and retrieval quality is the game. confidence runs hot
 relative ranking, not a probability; `ratify.html` therefore also
 surfaces the lowest-confidence 60.
 
+## slice 4: archetype families + correction capture (dec 22 2026)
+
+oz ratified the slice-3 sample dec 22: "somewhat questionable" —
+a wisdom/chaos comic labeled template/"diagram quadrant", a green
+classic-cartoon face labeled "matrix code eyes", a headset gamer
+labeled "gamer eating headset" when the salient feature is the dent
+in his head. naming lesson: salient feature / character identity
+over action or tint. new requirement: instances of the same image
+macro (same base/format, different overlay text) group into one
+archetype family.
+
+measured dead ends: v1 suggested names are near-unique (3,557
+distinct / 3,682), and looser dhash thresholds false-merge
+(hamming <=10 largest cluster 23; <=12 largest 110; <=14 largest
+675). so grouping keys off identity, not name repeats or raw
+perceptual hash.
+
+route, with evidence: oz asked for nvidia nim, individual pictures,
+paced ("try using Nvidia nim and individual pictures just paced",
+then "yeah just use the harness lmao"). nim vision is currently
+unavailable: the key's catalog is 33 models; the sole vision chat
+model, nemotron-3.5-super-vl-120b-a12b, returns http 503 "content
+safety screening is temporarily unavailable" on every image
+(incl. a synthetic circle; direct and via the 343 harness);
+llama-3.2 vision + nemotron-nano-vl are 410 end-of-life;
+qwen2.5-vl / phi-3.5-vision / gemma-3 / cosmos-reason2 404 for the
+account; qwen4/glm/minimax/kimi/step timed out with image input;
+nvclip + nemoretriever embeddings 404. text-only super-vl answers.
+re-probe nim vision periodically: when super-vl answers, a nim
+second-opinion identity pass becomes possible (oz wanted the nim
+thing; gemini meanwhile is fine).
+
+identity pass (`tools/group identity`): per-image vision call on
+the full derivative, identity-first prompt (character/format/
+salient feature, overlay text reported separately, canonical
+archetype name so macro instances share a string). harness route
+first (ssh tunnel to cloudzy loopback, token read on the box into
+memory only, model pinned and served provider/model headers
+verified per call — silent substitution fails the item); measured
+harness pilot 60 images in 11 min with repeated 502 cooldowns, so
+the full pass ran the gemini key pool directly, paced 90 rpm
+across 9 keys, resumable per image under
+`collection/grouping/identity/`. pilot: oz's three corrected
+examples came back "tyler1 head dent" (exact), "gnostic comic about
+comprehending chaos" (filled-instance), "roblox chill face green
+glow" (character-shaped, oz's character name still owed). 60-image
+random pilot vs v1 montage labels: kind agreement 47/63,
+function-set overlap 40/63. identity merges as classification v2
+suggested (v1 kept, provenance model/date/route, ratified false
+except oz corrections). flash-lite quota collapsed late in the
+pass (~2/min after ~3,180); the remainder resumed on
+gemini-3.5-flash. partial identity coverage is a normal state,
+not a failure (tiered catalog, below).
+
+grouping (`tools/group verify` + `merge`): candidate components
+from archetype-token jaccard >= 0.6, same character + overlap,
+exact v1 name repeat, dhash hamming <= 10 — candidates are not
+families. each candidate component gets a numbered thumbnail
+strip and a vision partition call (same base/format/moment only;
+same franchise or different pose splits). verified multi groups
+override name grouping; exact identity-name repeats group without
+verification; everything else is a singleton family. output
+`collection/archetypes.json` {id, name, member ids, size,
+representative, confidence, provenance, ratified false}, archetype
+field on catalog entries (variants inherit), stats, and
+`collection/groups.html` (largest + sampled families, thumbnail
+strips, verdict capture). collection outputs stay unpublished;
+derivatives hosting is still oz's call.
+
+correction capture (`tools/corrections`): `ratify.html`
+regenerated with the same deterministic sample (random 60 +
+lowest-confidence 60), per-item verdict taps (right / wrong-name /
+wrong-kind / wrong-function / other), corrected-name + note
+fields, on-device save (localstorage), progress, export/import
+corrections json; oz's three seed corrections pre-filled.
+`groups.html` carries group-right / split / merge-note verdicts
+the same way. `tools/corrections apply` merges an exported
+corrections file into the catalog: ratified true + oz provenance,
+corrected fields override, suggested labels never deleted.
+
+## tiered catalog (oz dec 22 2026)
+
+oz, verbatim-ish: build the prosthesis to use what's available,
+agnostic to whether the data store is in flight/being set up or
+fully set up; if things change mid-operation it should still
+function, just work with what it's got.
+
+architecture: seed archetypes always present -> classified
+collection merged when reachable -> archetype families /
+corrections overlay when present. every field beyond id optional:
+partial classification, missing archetype family, unratified all
+first-class. overlay precedence oz-corrected > identity v2 > v1
+suggested. merge is field-by-field by id, so a partial overlay
+never erases a fuller entry, and a catalog source can update
+under a running session (file import or catalog url load/refresh
+in the import tab) with corrections and imported images
+preserved. scoring degrades per missing signal instead of
+failing; ranked candidates dedupe by archetype family (best
+instance represents the family, siblings follow). no hard
+dependency on grouping, hosting, or classification completeness.
+
+
 ## owed / open
 
 - oz eyeball on phone (390px layout, clipboard paste into a real
   chat, hardened import with a small batch first).
-- oz ratification sample (`ratify.html` in the collection dir);
-  correction capture slice after his first pass.
+- oz ratification sample (`ratify.html` + `groups.html` in the
+  collection dir, verdict capture built; export corrections json
+  back for `tools/corrections apply`).
+- identity pass remainder + verify remainder resume when quota
+  allows (resumable; partial coverage is first-class).
+- nim vision periodic re-probe (super-vl 503 as of dec 22).
 - derivatives hosting call (oz): where classified collection images
   are served from, given the dev site is public.
 - wiring `classified-catalog.json` into the app scoring pool

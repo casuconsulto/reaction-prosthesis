@@ -331,7 +331,7 @@ def identity_pass(collection, model="gemini-3.5-flash-lite", rpm=30,
             pacer.wait()
             try:
                 text, provider, served, usage = client.chat_image(
-                    model, img, IDENTITY_PROMPT, mime=mime)
+                    model, img, IDENTITY_PROMPT, mime=mime, max_tokens=1500)
                 break
             except urllib.error.HTTPError as e:
                 detail = e.read()[:300].decode(errors="replace")
@@ -445,7 +445,7 @@ def candidate_components(entries, identities, manifest=None):
             by_token[t].append(a["id"])
     seen_pairs = set()
     for token, ids in by_token.items():
-        if len(ids) > 60:
+        if len(ids) > 25:
             continue  # generic token, not evidence
         for i in range(len(ids)):
             for j in range(i + 1, len(ids)):
@@ -457,11 +457,11 @@ def candidate_components(entries, identities, manifest=None):
                 union_tokens = ia["arch_tokens"] | ib["arch_tokens"]
                 jaccard = (len(ia["arch_tokens"] & ib["arch_tokens"]) /
                            len(union_tokens)) if union_tokens else 0
-                if jaccard >= 0.5:
+                if jaccard >= 0.6:
                     union(*pair)
                 elif (ia["character"] and
                       ia["character"] == ib["character"] and
-                      ia["arch_tokens"] & ib["arch_tokens"]):
+                      jaccard >= 0.34):
                     union(*pair)
     by_v1 = collections.defaultdict(list)
     for a in entries:
@@ -613,7 +613,7 @@ def verify_pass(collection, model="gemini-3.5-flash-lite", rpm=60,
             pacer.wait()
             try:
                 text, provider, served, usage = client.chat_image(
-                    model, buf.getvalue(), VERIFY_PROMPT, max_tokens=900)
+                    model, buf.getvalue(), VERIFY_PROMPT, max_tokens=3000)
                 break
             except urllib.error.HTTPError as e:
                 if e.code in (429, 503, 502) and attempt < 4:

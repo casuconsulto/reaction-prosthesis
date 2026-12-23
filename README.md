@@ -49,6 +49,35 @@ per batch. merge writes suggested labels into `catalog-stubs.json`
 `classified-catalog.json`, `classification-stats.json`, and a
 `ratify.html` sample page, all in the collection dir, unpublished.
 
+## archetype families + correction capture
+
+```
+tools/group identity --collection ~/workspace/reaction-prosthesis-collection --route gemini-pool
+tools/group verify   --collection ~/workspace/reaction-prosthesis-collection
+tools/group merge    --collection ~/workspace/reaction-prosthesis-collection
+tools/corrections ratify-page --collection ~/workspace/reaction-prosthesis-collection
+tools/corrections groups-page --collection ~/workspace/reaction-prosthesis-collection
+tools/corrections apply --collection ~/workspace/reaction-prosthesis-collection --file corrections.json
+```
+
+identity is per-image (full derivative, character/format/salient
+feature first, overlay text separate), paced and resumable per
+image; candidate same-macro components (name/character/dhash
+signals) are vision-verified as numbered thumbnail strips before
+any group is believed. merge writes `archetypes.json` plus an
+archetype field on catalog entries. the ratify/groups pages are
+collection-local review surfaces with verdict taps saved
+on-device and corrections export/import; apply merges oz's
+verdicts over suggested labels without deleting them.
+
+the catalog is tiered: seed archetypes always load, a classified
+collection (catalog json file or url, import tab) merges over
+them when reachable, and archetype families/corrections overlay
+when present. partial entries are first-class — missing
+classification, family, or image degrades scoring per signal
+instead of failing — and a catalog can refresh mid-session
+without losing corrections or imported images.
+
 ## run
 
 any static server over this directory:
@@ -104,6 +133,8 @@ conclusion.
   keywords, panel grammar.
 - `tools/ingest` — bulk collection ingest (above).
 - `tools/classify` — batched montage classification (above).
+- `tools/group` — per-image identity, family verification, merge.
+- `tools/corrections` — ratify/groups capture pages + apply.
 - `server/dev-server.py` — tiny static dev server.
 - `scripts/` — static-fallback builder, catalog/asset generators.
 - `static/` — the single-file standalone build.
