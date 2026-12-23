@@ -69,16 +69,34 @@
   <!-- chat log mode -->
   <section id="mode-chat" class="mode" hidden>
     <label class="field">
-      <span>chat log (<code>name: text</code> per line; plain lines = unknown speaker)</span>
+      <span>paste a conversation — each beat gets replaced by an image the sender sends</span>
       <textarea id="chat-input" rows="8" placeholder="oz: the deploy is on fire again&#10;tacitus: this is fine&#10;oz: ok"></textarea>
     </label>
-    <button type="button" class="primary" id="chat-go">storyboard it</button>
+    <p class="note">accepts <code>name: text</code>, <code>[time] name: text</code>, whatsapp and discord exports, or plain alternating lines. check the parse below, fix any speaker, then generate.</p>
+    <div id="chat-parse-preview" aria-label="parse preview"></div>
+    <div class="row">
+      <label class="field"><span>superimposed text</span>
+        <select id="chat-overlay">
+          <option value="none">none — image only</option>
+          <option value="impact">original text, impact style</option>
+          <option value="clean">original text, clean caption</option>
+          <option value="template">template slots filled with beat text</option>
+        </select>
+      </label>
+      <label class="field"><span>original text in thread</span>
+        <select id="chat-show-original">
+          <option value="hide">hidden — image replaces it</option>
+          <option value="show">shown under each image</option>
+        </select>
+      </label>
+    </div>
+    <button type="button" class="primary" id="chat-go">replace beats with images</button>
     <div class="row">
       <button type="button" id="chat-sheet" disabled>export contact sheet png</button>
       <button type="button" id="chat-html" disabled>export storyboard html</button>
     </div>
     <p class="status" id="chat-status" role="status"></p>
-    <div id="chat-results"></div>
+    <div id="chat-results" class="thread"></div>
   </section>
 
   <!-- import mode -->

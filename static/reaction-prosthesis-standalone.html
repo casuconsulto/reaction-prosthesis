@@ -120,6 +120,36 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
 }
 .failures{color:var(--muted);margin:0 0 12px;padding-left:20px;font-size:14px}
 
+/* chat thread: paste and replace (oz dec 23) */
+.parse-row{display:grid;grid-template-columns:minmax(84px,28%) 1fr 48px;
+  gap:8px;margin:8px 0}
+.parse-row input{min-width:0}
+.thread{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.msg{max-width:88%;min-width:0;margin:10px 0}
+.msg.right{align-self:flex-end}
+.msg.left{align-self:flex-start}
+.msg-head{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.msg.right .msg-head{flex-direction:row-reverse}
+.avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;
+  background:var(--surface2);border:2px solid var(--accent);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-weight:900}
+.msg.right .avatar{border-style:double;border-width:4px}
+.msg .who{font-weight:800;overflow-wrap:anywhere}
+.msg .part{color:var(--muted);font-size:.82rem;border:1px solid var(--border);
+  border-radius:999px;padding:1px 8px}
+.bubble{border-radius:16px;overflow:hidden}
+.img-bubble{border:1px solid var(--border);background:#0b0e11}
+.msg.right .img-bubble{border-bottom-right-radius:4px}
+.msg.left .img-bubble{border-bottom-left-radius:4px}
+.bubble svg{width:100%;height:auto;display:block}
+.text-bubble{background:var(--surface2);border:1px dashed var(--border);
+  padding:12px;overflow-wrap:anywhere}
+.msg .said{color:var(--muted);margin:.45rem 0;overflow-wrap:anywhere}
+.msg .meta{color:var(--muted);font-size:.86rem;margin:.45rem 0}
+.msg .silence{font-style:italic;color:var(--muted)}
+@media(max-width:430px){.msg{max-width:96%}}
+
 </style>
 </head>
 <body>
@@ -168,16 +198,34 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px}
   <!-- chat log mode -->
   <section id="mode-chat" class="mode" hidden>
     <label class="field">
-      <span>chat log (<code>name: text</code> per line; plain lines = unknown speaker)</span>
+      <span>paste a conversation — each beat gets replaced by an image the sender sends</span>
       <textarea id="chat-input" rows="8" placeholder="oz: the deploy is on fire again&#10;tacitus: this is fine&#10;oz: ok"></textarea>
     </label>
-    <button type="button" class="primary" id="chat-go">storyboard it</button>
+    <p class="note">accepts <code>name: text</code>, <code>[time] name: text</code>, whatsapp and discord exports, or plain alternating lines. check the parse below, fix any speaker, then generate.</p>
+    <div id="chat-parse-preview" aria-label="parse preview"></div>
+    <div class="row">
+      <label class="field"><span>superimposed text</span>
+        <select id="chat-overlay">
+          <option value="none">none — image only</option>
+          <option value="impact">original text, impact style</option>
+          <option value="clean">original text, clean caption</option>
+          <option value="template">template slots filled with beat text</option>
+        </select>
+      </label>
+      <label class="field"><span>original text in thread</span>
+        <select id="chat-show-original">
+          <option value="hide">hidden — image replaces it</option>
+          <option value="show">shown under each image</option>
+        </select>
+      </label>
+    </div>
+    <button type="button" class="primary" id="chat-go">replace beats with images</button>
     <div class="row">
       <button type="button" id="chat-sheet" disabled>export contact sheet png</button>
       <button type="button" id="chat-html" disabled>export storyboard html</button>
     </div>
     <p class="status" id="chat-status" role="status"></p>
-    <div id="chat-results"></div>
+    <div id="chat-results" class="thread"></div>
   </section>
 
   <!-- import mode -->
@@ -2803,25 +2851,100 @@ window.RP_CATALOG = {
 
   /* ---------- chat log parsing ---------- */
 
-  // "name: text" lines; plain lines = unknown speaker. timestamps like
-  // "[12:03] name: text" and "12:03 name: text" are tolerated.
+  // paste-a-conversation parsing (oz dec 23): name: text,
+  // [time] name: text, whatsapp "[12/23/26, 5:37:12 PM] name: text"
+  // and "12/23/26, 17:37 - name: text", discord "name — Today at
+  // 5:37 PM" headers with following lines, messenger-ish
+  // "name: text" with trailing times. system lines are skipped.
+  // plain lines with no recognized speaker anywhere fall back to
+  // alternating person 1 / person 2 (parse preview is editable).
+  var SYSTEM_LINE = /^(messages (and calls )?are end-to-end encrypted|.*\b(joined|left|added|removed|created the group|changed the subject)\b.*|this message was deleted|you deleted this message|<media omitted>|image omitted|sticker omitted)$/i;
+  function speakerOk(name) {
+    return name && name.length <= 40 && !/[.!?;,]/.test(name) &&
+      name.split(/\s+/).length <= 4;
+  }
   function parseLog(text) {
     var lines = String(text || "").split(/\r?\n/);
     var turns = [];
+    var headerSpeaker = null; // discord export header mode
     lines.forEach(function (raw) {
       var line = raw.trim();
       if (!line) return;
-      line = line.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, "")
-                 .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+/, "");
-      var m = line.match(/^([^:]{1,40}):\s+(.+)$/);
-      // a speaker name is short and has no sentence punctuation
-      if (m && !/[.!?;,]/.test(m[1]) && m[1].split(/\s+/).length <= 4) {
-        turns.push({ speaker: m[1].trim(), text: m[2].trim() });
+      if (SYSTEM_LINE.test(line)) return;
+      var m;
+      // whatsapp bracketed: [12/23/26, 5:37:12 PM] name: text
+      m = line.match(/^\[([^\]]+)\]\s*([^:]{1,40}):\s+(.+)$/);
+      if (m && speakerOk(m[2].trim())) {
+        headerSpeaker = null;
+        turns.push({ speaker: m[2].trim(), text: m[3].trim(),
+                     time: m[1].trim() });
+        return;
+      }
+      // whatsapp dashed: 12/23/26, 17:37 - name: text
+      m = line.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4},?\s+[\d:apmAPM ]+?)\s+-\s+([^:]{1,40}):\s+(.+)$/);
+      if (m && speakerOk(m[2].trim())) {
+        headerSpeaker = null;
+        turns.push({ speaker: m[2].trim(), text: m[3].trim(),
+                     time: m[1].trim() });
+        return;
+      }
+      // discord header: name — Today at 5:37 PM / name — 12/23/2026
+      m = line.match(/^(.{1,40}?)\s+[—–-]\s+(today|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4})\b.*$/i);
+      if (m && speakerOk(m[1].trim()) && !/:/.test(m[1])) {
+        headerSpeaker = m[1].trim();
+        return;
+      }
+      // [12:03] name: text / 12:03 name: text / name: text
+      var stripped = line
+        .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\]\s*/i, "")
+        .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+(?=[^:]{1,40}:)/, "");
+      m = stripped.match(/^([^:]{1,40}):\s+(.+)$/);
+      if (m && speakerOk(m[1].trim())) {
+        headerSpeaker = null;
+        turns.push({ speaker: m[1].trim(),
+                     text: m[2].trim().replace(/\s+\d{1,2}:\d{2}\s*(am|pm)$/i, "") });
+        return;
+      }
+      if (headerSpeaker) {
+        turns.push({ speaker: headerSpeaker, text: line });
+        return;
+      }
+      turns.push({ speaker: "unknown", text: line });
+    });
+    var known = turns.some(function (t) { return t.speaker !== "unknown"; });
+    if (!known && turns.length >= 2) {
+      turns.forEach(function (t, i) {
+        t.speaker = i % 2 === 0 ? "person 1" : "person 2";
+        t.guessedSpeaker = true;
+      });
+    }
+    return turns;
+  }
+
+  // a beat can be multiple images (oz dec 23): long or multi-part
+  // beats split into a sequence the sender sends, chunked on
+  // sentence boundaries, capped so it stays a sequence not a flood.
+  function splitBeatText(text, maxChars, maxParts) {
+    maxChars = maxChars || 150;
+    maxParts = maxParts || 4;
+    var t = String(text || "").trim();
+    var sentences = t.split(/(?<=[.!?…])\s+/).filter(Boolean);
+    if (t.length <= 190 && sentences.length < 4) return [t];
+    var parts = [], cur = "";
+    sentences.forEach(function (s) {
+      if (cur && (cur + " " + s).length > maxChars) {
+        parts.push(cur); cur = s;
       } else {
-        turns.push({ speaker: "unknown", text: line });
+        cur = cur ? cur + " " + s : s;
       }
     });
-    return turns;
+    if (cur) parts.push(cur);
+    if (parts.length > maxParts) {
+      var head = parts.slice(0, maxParts - 1);
+      head.push(parts.slice(maxParts - 1).join(" "));
+      parts = head;
+    }
+    return parts.length ? parts : [t];
   }
 
   // consecutive same-speaker turns merge into one beat.
@@ -2948,6 +3071,9 @@ window.RP_CATALOG = {
       archetypeFamily: family,
       families: families,
       primaryFamily: primaryFamily,
+      // external-reference subtypes (tools/enrich): known variant
+      // of a family, cue-matched with provenance; optional.
+      subtypes: Array.isArray(raw.subtypes) ? raw.subtypes : [],
       description: desc ? (desc.description || null)
         : (typeof raw.description === "string"
            ? raw.description : null),
@@ -3038,6 +3164,21 @@ window.RP_CATALOG = {
     })[0];
     if (famHit) {
       score += 3; why.push("family: " + famHit);
+    }
+    var subHit = (a.subtypes || []).filter(function (s) {
+      return s && s.subtype && s.subtype !== "variant-unknown" &&
+        context.indexOf(String(s.subtype).toLowerCase()) >= 0;
+    })[0];
+    if (subHit) {
+      score += 3;
+      why.push("subtype: " + subHit.subtype +
+               " (" + subHit.family + ")");
+    } else if (famHit) {
+      var famSub = (a.subtypes || []).filter(function (s) {
+        return s && s.family === famHit &&
+          s.subtype && s.subtype !== "variant-unknown";
+      })[0];
+      if (famSub) why.push("subtype: " + famSub.subtype);
     }
     var charHit = (a.characters || []).filter(function (n) {
       return n && context.indexOf(String(n).toLowerCase()) >= 0;
@@ -3178,10 +3319,25 @@ window.RP_CATALOG = {
     var usedCount = {};       // archetypeId -> times assigned
     var lastUsedAt = {};      // archetypeId -> beat index
     var speakerArchetypes = {}; // speaker -> {archetypeId: count}
+    var speakerRegisters = {};  // speaker -> {register: count}
     var phraseToArchetype = {}; // distinctive phrase -> archetypeId
 
-    return beats.map(function (beat) {
+    // expand long/multi-part beats into an image sequence
+    var expanded = [];
+    beats.forEach(function (beat) {
+      var parts = opts.noSplit ? [beat.text] : splitBeatText(beat.text);
+      parts.forEach(function (part, pi) {
+        expanded.push({
+          speaker: beat.speaker, texts: [part], text: part,
+          index: expanded.length, part: pi, partCount: parts.length,
+          beatIndex: beat.index != null ? beat.index : expanded.length
+        });
+      });
+    });
+
+    return expanded.map(function (beat) {
       var sal = salience(beat, catalog);
+      if (beat.partCount > 1) sal.silent = false;
       if (sal.silent && !opts.forceAll) {
         return { beat: beat, silent: true, salience: sal,
                  candidates: [], chosen: null };
@@ -3193,7 +3349,10 @@ window.RP_CATALOG = {
       });
 
       var ranked = rankCandidates(catalog,
-        { context: beat.text, register: opts.register }, corrections)
+        { context: beat.text, register: opts.register,
+          semantic: opts.semanticByBeat
+            ? opts.semanticByBeat[beat.index] : undefined },
+        corrections)
         .map(function (r) {
           var score = r.score, why = r.why.slice();
           var id = r.archetype.id;
@@ -3202,6 +3361,24 @@ window.RP_CATALOG = {
             score += 1.5;
             why.push("speaker consistency: " + beat.speaker +
                      " has used this before");
+          }
+          // register continuity: a speaker keeps their voice
+          var regs = speakerRegisters[beat.speaker] || {};
+          if (r.archetype.register && regs[r.archetype.register]) {
+            score += 1.25;
+            why.push("register continuity: " + beat.speaker +
+                     " runs " + r.archetype.register);
+          }
+          // template family (oz dec 23): images built to carry
+          // arbitrary text are first-class when the beat wants
+          // superimposed text, slot geometry respected by renderer.
+          var isTemplate = r.archetype.kind === "template" ||
+            (r.archetype.slots && r.archetype.slots.length > 0);
+          if (isTemplate && (opts.preferTemplates ||
+              beat.text.length >= 40)) {
+            score += opts.preferTemplates ? 3 : 1;
+            why.push("template: carries superimposed text in " +
+              (r.archetype.slots || []).length + " slot(s)");
           }
           var used = usedCount[id] || 0;
           if (used > 0) {
@@ -3233,6 +3410,13 @@ window.RP_CATALOG = {
           speakerArchetypes[beat.speaker] || {};
         speakerArchetypes[beat.speaker][id] =
           (speakerArchetypes[beat.speaker][id] || 0) + 1;
+        if (chosen.archetype.register) {
+          speakerRegisters[beat.speaker] =
+            speakerRegisters[beat.speaker] || {};
+          var reg = chosen.archetype.register;
+          speakerRegisters[beat.speaker][reg] =
+            (speakerRegisters[beat.speaker][reg] || 0) + 1;
+        }
         phrases.forEach(function (p) { phraseToArchetype[p] = id; });
       }
       return { beat: beat, silent: false, salience: sal,
@@ -3325,6 +3509,7 @@ window.RP_CATALOG = {
   var api = {
     FUNCTIONS: FUNCTIONS, REGISTERS: REGISTERS, TARGETS: TARGETS,
     tokenize: tokenize, parseLog: parseLog, groupBeats: groupBeats,
+    splitBeatText: splitBeatText,
     salience: salience, scoreArchetype: scoreArchetype,
     rankCandidates: rankCandidates, extractPhrase: extractPhrase,
     fillSlots: fillSlots, assignBeats: assignBeats,
@@ -3440,8 +3625,42 @@ window.RP_CATALOG = {
               w: w - 80, h: h * 0.26, size: 50, default: "{text}" }];
   }
 
+  // superimposed beat text (oz dec 23): impact-style or clean
+  // caption, composited into the image. bottom band with scrim +
+  // outline so legibility never rides on color alone, and the
+  // center (faces/detail) stays uncovered where avoidable.
+  function overlaySvg(text, style, w, h) {
+    if (!text) return "";
+    var bandH = h * 0.30, bandY = h - bandH;
+    var box = { w: w - 80, h: bandH - 36 };
+    var shown = style === "impact"
+      ? String(text).toUpperCase() : String(text);
+    var fit = core.fitText(shown, box, style === "impact" ? 54 : 40);
+    var lineH = fit.size * 1.15;
+    var totalH = fit.lines.length * lineH;
+    var startY = bandY + (bandH - totalH) / 2 + fit.size * 0.82;
+    var tspans = fit.lines.map(function (line, i) {
+      return '<tspan x="' + (w / 2) + '" y="' +
+        (startY + i * lineH) + '">' + esc(line) + "</tspan>";
+    }).join("");
+    var scrim = style === "clean"
+      ? '<rect x="24" y="' + (bandY + 10) + '" width="' + (w - 48) +
+        '" height="' + (bandH - 20) + '" rx="18" ' +
+        'fill="rgba(0,0,0,0.72)"/>'
+      : '<rect x="0" y="' + bandY + '" width="' + w + '" height="' +
+        bandH + '" fill="rgba(0,0,0,0.38)"/>';
+    return scrim + '<text font-family="' + FONT +
+      '" font-size="' + fit.size + '" font-weight="' +
+      (style === "impact" ? "900" : "700") +
+      '" fill="#ffffff" stroke="rgba(0,0,0,0.9)" stroke-width="' +
+      Math.max(3, fit.size / 8) +
+      '" paint-order="stroke" stroke-linejoin="round" ' +
+      'text-anchor="middle">' + tspans + "</text>";
+  }
+
   // archetype + slotText {role: text} -> standalone svg string.
   // imported archetypes carry imageHref (data url) as background.
+  // opts.overlayText + opts.overlayStyle composite beat text on top.
   function buildSvg(a, slotText, opts) {
     opts = opts || {};
     var w = a.w || 800, h = a.h || 800;
@@ -3454,6 +3673,10 @@ window.RP_CATALOG = {
     (a.slots || []).forEach(function (s) {
       body += slotSvg(s, (slotText || {})[s.role]);
     });
+    if (opts.overlayText) {
+      body += overlaySvg(opts.overlayText,
+        opts.overlayStyle || "impact", w, h);
+    }
     if (opts.watermark !== false) {
       body += '<text x="' + (w - 16) + '" y="' + (h - 14) +
         '" font-family="' + FONT + '" font-size="20" font-weight="600" ' +
@@ -3733,40 +3956,130 @@ window.RP_CATALOG = {
     });
   }
 
-  /* ---------- chat log mode ---------- */
+  /* ---------- chat log mode: paste and replace (oz dec 23) ----------
+     paste a conversation, each beat becomes an image the sender
+     sends in place of their text. long beats split into a
+     sequence; superimposed text (impact/clean/template slots)
+     toggleable per beat; silence stays text-only with its reason. */
+  var chatTurns = [];        // parse preview state, editable
+  var chatShowOriginal = false;
+
+  function parsePreview() {
+    chatTurns = core.parseLog($("#chat-input").value);
+    var wrap = $("#chat-parse-preview");
+    if (!chatTurns.length) { wrap.innerHTML = ""; return; }
+    wrap.innerHTML = '<p class="note">parse preview — ' +
+      chatTurns.length + ' turns. edit speakers or text, ' +
+      'delete rows, then generate.</p>' + chatTurns.map(function (t, i) {
+        return '<div class="parse-row" data-i="' + i + '">' +
+          '<input type="text" class="parse-speaker" value="' +
+          esc(t.speaker) + '" aria-label="speaker">' +
+          '<input type="text" class="parse-text" value="' +
+          esc(t.text) + '" aria-label="text">' +
+          '<button type="button" class="parse-del" ' +
+          'aria-label="delete turn">✕</button></div>';
+      }).join("");
+    wrap.querySelectorAll(".parse-row").forEach(function (row) {
+      var i = parseInt(row.dataset.i, 10);
+      row.querySelector(".parse-speaker")
+        .addEventListener("input", function (e) {
+          chatTurns[i].speaker = e.target.value.trim() || "unknown";
+        });
+      row.querySelector(".parse-text")
+        .addEventListener("input", function (e) {
+          chatTurns[i].text = e.target.value;
+        });
+      row.querySelector(".parse-del")
+        .addEventListener("click", function () {
+          chatTurns.splice(i, 1);
+          $("#chat-input").value = chatTurns.map(function (t) {
+            return t.speaker + ": " + t.text;
+          }).join("\n");
+          parsePreview();
+        });
+    });
+  }
+
+  function overlayFor(entry) {
+    var mode = entry.overlay || $("#chat-overlay").value;
+    if (mode === "impact" || mode === "clean") {
+      return { overlayText: entry.beat.text, overlayStyle: mode };
+    }
+    return {};
+  }
+  function entrySvg(entry) {
+    var cand = entry.candidates[entry.pick % entry.candidates.length];
+    var mode = entry.overlay || $("#chat-overlay").value;
+    var slotText = entry.slotText;
+    if (mode === "template") {
+      slotText = Object.assign({}, slotText,
+        core.fillSlots(cand.archetype, entry.beat.text));
+    }
+    return render.buildSvg(cand.archetype, slotText, overlayFor(entry));
+  }
+
   function runChat() {
-    var text = $("#chat-input").value;
     var status = $("#chat-status");
-    var turns = core.parseLog(text);
+    if (!chatTurns.length) parsePreview();
+    var turns = chatTurns.filter(function (t) { return t.text.trim(); });
     if (!turns.length) {
-      status.textContent = "paste a log first.";
+      status.textContent = "paste a conversation first.";
       return;
     }
     var beats = core.groupBeats(turns);
-    chatAssigned = core.assignBeats(beats, catalog(), corrections, {});
-    chatAssigned.forEach(function (entry) { entry.pick = 0; });
+    chatShowOriginal = $("#chat-show-original").value === "show";
+    chatAssigned = core.assignBeats(beats, catalog(), corrections, {
+      preferTemplates: $("#chat-overlay").value === "template"
+    });
+    chatAssigned.forEach(function (entry) {
+      entry.pick = 0;
+      entry.showOriginal = chatShowOriginal;
+    });
     var silent = chatAssigned.filter(function (e) { return e.silent; }).length;
-    status.textContent = beats.length + " beats, " +
-      (beats.length - silent) + " with images, " + silent +
-      " silent. swap any beat through its candidates; edits stick.";
+    status.textContent = chatAssigned.length + " images/beats, " +
+      (chatAssigned.length - silent) + " replaced, " + silent +
+      " silent. swap any beat; edits stick.";
     $("#chat-sheet").disabled = false;
     $("#chat-html").disabled = false;
     renderChat();
   }
 
+  function speakerSides() {
+    var sides = {}, order = [];
+    chatAssigned.forEach(function (e) {
+      if (!(e.beat.speaker in sides)) {
+        sides[e.beat.speaker] = order.length % 2;
+        order.push(e.beat.speaker);
+      }
+    });
+    return sides;
+  }
+
   function renderChat() {
     var wrap = $("#chat-results");
     wrap.innerHTML = "";
+    var sides = speakerSides();
     chatAssigned.forEach(function (entry, i) {
+      var side = sides[entry.beat.speaker] ? "right" : "left";
       var el = document.createElement("article");
-      el.className = "beat" + (entry.silent ? " silent" : "");
-      var head = '<p class="who">' + esc(entry.beat.speaker) + "</p>" +
-        '<p class="said">' + esc(entry.beat.text) + "</p>";
+      el.className = "msg " + side + (entry.silent ? " silent" : "");
+      var initial = (entry.beat.speaker || "?").trim().charAt(0)
+        .toUpperCase() || "?";
+      var head = '<div class="msg-head"><span class="avatar" ' +
+        'aria-hidden="true">' + esc(initial) + '</span>' +
+        '<span class="who">' + esc(entry.beat.speaker) + "</span>" +
+        (entry.beat.partCount > 1
+          ? '<span class="part">part ' + (entry.beat.part + 1) +
+            " of " + entry.beat.partCount + "</span>" : "") +
+        "</div>";
       if (entry.silent) {
-        el.innerHTML = head + '<p class="silence">— silence — ' +
-          esc(entry.salience.reasons.join("; ") ||
-            "low salience") + "</p>" +
-          '<button type="button" data-act="force">give it an image anyway</button>';
+        el.innerHTML = head + '<div class="bubble text-bubble">' +
+          esc(entry.beat.text) + "</div>" +
+          '<p class="silence">— silence — ' +
+          esc(entry.salience.reasons.join("; ") || "low salience") +
+          "</p>" +
+          '<button type="button" data-act="force">' +
+          "give it an image anyway</button>";
         el.addEventListener("click", function (e) {
           if (!e.target.closest('[data-act="force"]')) return;
           var ranked = core.rankCandidates(catalog(),
@@ -3789,32 +4102,53 @@ window.RP_CATALOG = {
         entry.slotFor = a.id;
       }
       el.innerHTML = head +
-        '<div class="preview">' +
-        render.buildSvg(a, entry.slotText) + "</div>" +
+        '<div class="bubble img-bubble"><div class="preview">' +
+        entrySvg(entry) + "</div></div>" +
+        (entry.showOriginal
+          ? '<p class="said">' + esc(entry.beat.text) + "</p>" : "") +
         '<p class="meta">' + esc(a.name || a.id) + " · candidate " +
         ((entry.pick % entry.candidates.length) + 1) + " of " +
         entry.candidates.length + "</p>" + whyHtml(cand.why) +
+        '<details class="expand"><summary>beat controls</summary>' +
         slotFieldsHtml(a, entry.slotText) +
+        '<label class="field"><span>superimposed text</span>' +
+        '<select data-overlay>' +
+        ["none", "impact", "clean", "template"].map(function (m) {
+          var cur = entry.overlay || $("#chat-overlay").value;
+          return '<option value="' + m + '"' +
+            (m === cur ? " selected" : "") + ">" + m + "</option>";
+        }).join("") + "</select></label>" +
         '<div class="row">' +
-        '<button type="button" data-act="swap">swap to next candidate</button>' +
+        '<button type="button" data-act="swap">swap candidate</button>' +
+        '<button type="button" data-act="original">' +
+        (entry.showOriginal ? "hide original" : "show original") +
+        "</button>" +
         '<button type="button" data-act="copy">copy png</button>' +
-        '<button type="button" data-act="silence">make it silent</button>' +
-        "</div>";
-      el.addEventListener("input", function () {
+        '<button type="button" data-act="download">download png</button>' +
+        '<button type="button" data-act="silence">make silent</button>' +
+        "</div></details>";
+      el.addEventListener("input", function (e) {
+        if (e.target.matches("[data-overlay]")) {
+          entry.overlay = e.target.value;
+        }
         entry.slotText = readSlots(el, a);
-        el.querySelector(".preview").innerHTML =
-          render.buildSvg(a, entry.slotText);
+        el.querySelector(".preview").innerHTML = entrySvg(entry);
       });
       el.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-act]");
         if (!btn) return;
-        if (btn.dataset.act === "swap") {
-          entry.pick += 1;
-          entry.slotFor = null;
-          renderChat();
-        } else if (btn.dataset.act === "copy") {
-          copyPng(render.buildSvg(a, entry.slotText), $("#chat-status"));
-        } else if (btn.dataset.act === "silence") {
+        var act = btn.dataset.act;
+        if (act === "swap") {
+          entry.pick += 1; entry.slotFor = null; renderChat();
+        } else if (act === "original") {
+          entry.showOriginal = !entry.showOriginal; renderChat();
+        } else if (act === "copy") {
+          copyPng(entrySvg(entry), $("#chat-status"));
+        } else if (act === "download") {
+          svgToPngBlob(entrySvg(entry)).then(function (b) {
+            download(b, a.id + "-beat-" + (i + 1) + ".png");
+          });
+        } else if (act === "silence") {
           entry.silent = true;
           entry.salience = { reasons: ["you chose silence"] };
           renderChat();
@@ -3829,7 +4163,7 @@ window.RP_CATALOG = {
       .map(function (entry) {
         var cand = entry.candidates[entry.pick % entry.candidates.length];
         return { entry: entry, archetype: cand.archetype,
-                 svg: render.buildSvg(cand.archetype, entry.slotText) };
+                 svg: entrySvg(entry) };
       });
   }
 
@@ -3871,27 +4205,45 @@ window.RP_CATALOG = {
   }
 
   function exportStoryboardHtml() {
-    var stamp = new Date().toISOString();
+    var sides = speakerSides();
     var body = chatAssigned.map(function (entry) {
-      var head = "<h2>" + esc(entry.beat.speaker) + "</h2><p>" +
-        esc(entry.beat.text) + "</p>";
-      if (entry.silent) return "<section>" + head +
-        "<p><em>— silence —</em></p></section>";
+      var side = sides[entry.beat.speaker] ? "right" : "left";
+      var initial = (entry.beat.speaker || "?").trim().charAt(0)
+        .toUpperCase() || "?";
+      var head = '<div class="head"><span class="avatar">' +
+        esc(initial) + '</span><strong>' + esc(entry.beat.speaker) +
+        "</strong></div>";
+      if (entry.silent) {
+        return '<article class="msg ' + side + '">' + head +
+          '<div class="bubble text">' + esc(entry.beat.text) +
+          "</div><p class=\"silence\">— silence — " +
+          esc(entry.salience.reasons.join("; ")) + "</p></article>";
+      }
       var cand = entry.candidates[entry.pick % entry.candidates.length];
-      return "<section>" + head +
-        render.buildSvg(cand.archetype, entry.slotText) +
-        "<p>" + esc(cand.archetype.name || cand.archetype.id) + " · " +
-        esc(cand.why.join("; ")) + "</p></section>";
+      return '<article class="msg ' + side + '">' + head +
+        '<div class="bubble">' + entrySvg(entry) + "</div>" +
+        (entry.showOriginal
+          ? '<p class="said">' + esc(entry.beat.text) + "</p>" : "") +
+        '<p class="meta">' + esc(cand.archetype.name || cand.archetype.id) +
+        " · " + esc(cand.why.join("; ")) + "</p></article>";
     }).join("\n");
     var html = "<!doctype html><html lang=\"en\"><head><meta charset=" +
       "\"utf-8\"><meta name=\"viewport\" content=\"width=device-width," +
       "initial-scale=1\"><title>reaction storyboard</title><style>" +
       "body{font-family:system-ui,sans-serif;background:#101418;" +
       "color:#e8edf2;max-width:640px;margin:0 auto;padding:20px}" +
-      "svg{width:100%;height:auto;border-radius:12px}" +
-      "section{margin:28px 0}</style></head><body>" +
-      "<h1>reaction storyboard</h1><p>generated " + stamp +
-      " by reaction-prosthesis</p>" + body + "<!-- static fallback built 2026-12-23T18:32:00.614Z from commit 52f8bdc -->
+      ".msg{margin:18px 0;max-width:88%}.msg.right{margin-left:auto}" +
+      ".msg.right .head{flex-direction:row-reverse;text-align:right}" +
+      ".head{display:flex;gap:8px;align-items:center;margin-bottom:6px}" +
+      ".avatar{width:32px;height:32px;border-radius:50%;background:#1f2731;" +
+      "border:2px solid #2dd4bf;display:inline-flex;align-items:center;" +
+      "justify-content:center;font-weight:800}" +
+      ".bubble svg{width:100%;height:auto;border-radius:14px;display:block}" +
+      ".bubble.text{background:#1f2731;border:1px solid #2c3744;" +
+      "border-radius:14px;padding:12px}" +
+      ".said,.meta,.silence{color:#9fb0c0;font-size:.9rem}" +
+      "</style></head><body><h1>reaction storyboard</h1>" +
+      body + "<!-- static fallback built 2026-12-23T23:39:34.364Z from commit 0889c16 -->
 </body></html>";
     download(new Blob([html], { type: "text/html" }),
       "reaction-storyboard.html");
@@ -4263,6 +4615,19 @@ window.RP_CATALOG = {
       $("#live-status").textContent = "corrections forgotten.";
     });
     $("#chat-go").addEventListener("click", runChat);
+    $("#chat-input").addEventListener("input", parsePreview);
+    $("#chat-overlay").addEventListener("change", function () {
+      if (chatAssigned) renderChat();
+    });
+    $("#chat-show-original").addEventListener("change", function (e) {
+      chatShowOriginal = e.target.value === "show";
+      if (chatAssigned) {
+        chatAssigned.forEach(function (entry) {
+          entry.showOriginal = chatShowOriginal;
+        });
+        renderChat();
+      }
+    });
     $("#chat-sheet").addEventListener("click", exportContactSheet);
     $("#chat-html").addEventListener("click", exportStoryboardHtml);
 

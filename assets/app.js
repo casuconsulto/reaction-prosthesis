@@ -254,40 +254,130 @@
     });
   }
 
-  /* ---------- chat log mode ---------- */
+  /* ---------- chat log mode: paste and replace (oz dec 23) ----------
+     paste a conversation, each beat becomes an image the sender
+     sends in place of their text. long beats split into a
+     sequence; superimposed text (impact/clean/template slots)
+     toggleable per beat; silence stays text-only with its reason. */
+  var chatTurns = [];        // parse preview state, editable
+  var chatShowOriginal = false;
+
+  function parsePreview() {
+    chatTurns = core.parseLog($("#chat-input").value);
+    var wrap = $("#chat-parse-preview");
+    if (!chatTurns.length) { wrap.innerHTML = ""; return; }
+    wrap.innerHTML = '<p class="note">parse preview — ' +
+      chatTurns.length + ' turns. edit speakers or text, ' +
+      'delete rows, then generate.</p>' + chatTurns.map(function (t, i) {
+        return '<div class="parse-row" data-i="' + i + '">' +
+          '<input type="text" class="parse-speaker" value="' +
+          esc(t.speaker) + '" aria-label="speaker">' +
+          '<input type="text" class="parse-text" value="' +
+          esc(t.text) + '" aria-label="text">' +
+          '<button type="button" class="parse-del" ' +
+          'aria-label="delete turn">✕</button></div>';
+      }).join("");
+    wrap.querySelectorAll(".parse-row").forEach(function (row) {
+      var i = parseInt(row.dataset.i, 10);
+      row.querySelector(".parse-speaker")
+        .addEventListener("input", function (e) {
+          chatTurns[i].speaker = e.target.value.trim() || "unknown";
+        });
+      row.querySelector(".parse-text")
+        .addEventListener("input", function (e) {
+          chatTurns[i].text = e.target.value;
+        });
+      row.querySelector(".parse-del")
+        .addEventListener("click", function () {
+          chatTurns.splice(i, 1);
+          $("#chat-input").value = chatTurns.map(function (t) {
+            return t.speaker + ": " + t.text;
+          }).join("\n");
+          parsePreview();
+        });
+    });
+  }
+
+  function overlayFor(entry) {
+    var mode = entry.overlay || $("#chat-overlay").value;
+    if (mode === "impact" || mode === "clean") {
+      return { overlayText: entry.beat.text, overlayStyle: mode };
+    }
+    return {};
+  }
+  function entrySvg(entry) {
+    var cand = entry.candidates[entry.pick % entry.candidates.length];
+    var mode = entry.overlay || $("#chat-overlay").value;
+    var slotText = entry.slotText;
+    if (mode === "template") {
+      slotText = Object.assign({}, slotText,
+        core.fillSlots(cand.archetype, entry.beat.text));
+    }
+    return render.buildSvg(cand.archetype, slotText, overlayFor(entry));
+  }
+
   function runChat() {
-    var text = $("#chat-input").value;
     var status = $("#chat-status");
-    var turns = core.parseLog(text);
+    if (!chatTurns.length) parsePreview();
+    var turns = chatTurns.filter(function (t) { return t.text.trim(); });
     if (!turns.length) {
-      status.textContent = "paste a log first.";
+      status.textContent = "paste a conversation first.";
       return;
     }
     var beats = core.groupBeats(turns);
-    chatAssigned = core.assignBeats(beats, catalog(), corrections, {});
-    chatAssigned.forEach(function (entry) { entry.pick = 0; });
+    chatShowOriginal = $("#chat-show-original").value === "show";
+    chatAssigned = core.assignBeats(beats, catalog(), corrections, {
+      preferTemplates: $("#chat-overlay").value === "template"
+    });
+    chatAssigned.forEach(function (entry) {
+      entry.pick = 0;
+      entry.showOriginal = chatShowOriginal;
+    });
     var silent = chatAssigned.filter(function (e) { return e.silent; }).length;
-    status.textContent = beats.length + " beats, " +
-      (beats.length - silent) + " with images, " + silent +
-      " silent. swap any beat through its candidates; edits stick.";
+    status.textContent = chatAssigned.length + " images/beats, " +
+      (chatAssigned.length - silent) + " replaced, " + silent +
+      " silent. swap any beat; edits stick.";
     $("#chat-sheet").disabled = false;
     $("#chat-html").disabled = false;
     renderChat();
   }
 
+  function speakerSides() {
+    var sides = {}, order = [];
+    chatAssigned.forEach(function (e) {
+      if (!(e.beat.speaker in sides)) {
+        sides[e.beat.speaker] = order.length % 2;
+        order.push(e.beat.speaker);
+      }
+    });
+    return sides;
+  }
+
   function renderChat() {
     var wrap = $("#chat-results");
     wrap.innerHTML = "";
+    var sides = speakerSides();
     chatAssigned.forEach(function (entry, i) {
+      var side = sides[entry.beat.speaker] ? "right" : "left";
       var el = document.createElement("article");
-      el.className = "beat" + (entry.silent ? " silent" : "");
-      var head = '<p class="who">' + esc(entry.beat.speaker) + "</p>" +
-        '<p class="said">' + esc(entry.beat.text) + "</p>";
+      el.className = "msg " + side + (entry.silent ? " silent" : "");
+      var initial = (entry.beat.speaker || "?").trim().charAt(0)
+        .toUpperCase() || "?";
+      var head = '<div class="msg-head"><span class="avatar" ' +
+        'aria-hidden="true">' + esc(initial) + '</span>' +
+        '<span class="who">' + esc(entry.beat.speaker) + "</span>" +
+        (entry.beat.partCount > 1
+          ? '<span class="part">part ' + (entry.beat.part + 1) +
+            " of " + entry.beat.partCount + "</span>" : "") +
+        "</div>";
       if (entry.silent) {
-        el.innerHTML = head + '<p class="silence">— silence — ' +
-          esc(entry.salience.reasons.join("; ") ||
-            "low salience") + "</p>" +
-          '<button type="button" data-act="force">give it an image anyway</button>';
+        el.innerHTML = head + '<div class="bubble text-bubble">' +
+          esc(entry.beat.text) + "</div>" +
+          '<p class="silence">— silence — ' +
+          esc(entry.salience.reasons.join("; ") || "low salience") +
+          "</p>" +
+          '<button type="button" data-act="force">' +
+          "give it an image anyway</button>";
         el.addEventListener("click", function (e) {
           if (!e.target.closest('[data-act="force"]')) return;
           var ranked = core.rankCandidates(catalog(),
@@ -310,32 +400,53 @@
         entry.slotFor = a.id;
       }
       el.innerHTML = head +
-        '<div class="preview">' +
-        render.buildSvg(a, entry.slotText) + "</div>" +
+        '<div class="bubble img-bubble"><div class="preview">' +
+        entrySvg(entry) + "</div></div>" +
+        (entry.showOriginal
+          ? '<p class="said">' + esc(entry.beat.text) + "</p>" : "") +
         '<p class="meta">' + esc(a.name || a.id) + " · candidate " +
         ((entry.pick % entry.candidates.length) + 1) + " of " +
         entry.candidates.length + "</p>" + whyHtml(cand.why) +
+        '<details class="expand"><summary>beat controls</summary>' +
         slotFieldsHtml(a, entry.slotText) +
+        '<label class="field"><span>superimposed text</span>' +
+        '<select data-overlay>' +
+        ["none", "impact", "clean", "template"].map(function (m) {
+          var cur = entry.overlay || $("#chat-overlay").value;
+          return '<option value="' + m + '"' +
+            (m === cur ? " selected" : "") + ">" + m + "</option>";
+        }).join("") + "</select></label>" +
         '<div class="row">' +
-        '<button type="button" data-act="swap">swap to next candidate</button>' +
+        '<button type="button" data-act="swap">swap candidate</button>' +
+        '<button type="button" data-act="original">' +
+        (entry.showOriginal ? "hide original" : "show original") +
+        "</button>" +
         '<button type="button" data-act="copy">copy png</button>' +
-        '<button type="button" data-act="silence">make it silent</button>' +
-        "</div>";
-      el.addEventListener("input", function () {
+        '<button type="button" data-act="download">download png</button>' +
+        '<button type="button" data-act="silence">make silent</button>' +
+        "</div></details>";
+      el.addEventListener("input", function (e) {
+        if (e.target.matches("[data-overlay]")) {
+          entry.overlay = e.target.value;
+        }
         entry.slotText = readSlots(el, a);
-        el.querySelector(".preview").innerHTML =
-          render.buildSvg(a, entry.slotText);
+        el.querySelector(".preview").innerHTML = entrySvg(entry);
       });
       el.addEventListener("click", function (e) {
         var btn = e.target.closest("[data-act]");
         if (!btn) return;
-        if (btn.dataset.act === "swap") {
-          entry.pick += 1;
-          entry.slotFor = null;
-          renderChat();
-        } else if (btn.dataset.act === "copy") {
-          copyPng(render.buildSvg(a, entry.slotText), $("#chat-status"));
-        } else if (btn.dataset.act === "silence") {
+        var act = btn.dataset.act;
+        if (act === "swap") {
+          entry.pick += 1; entry.slotFor = null; renderChat();
+        } else if (act === "original") {
+          entry.showOriginal = !entry.showOriginal; renderChat();
+        } else if (act === "copy") {
+          copyPng(entrySvg(entry), $("#chat-status"));
+        } else if (act === "download") {
+          svgToPngBlob(entrySvg(entry)).then(function (b) {
+            download(b, a.id + "-beat-" + (i + 1) + ".png");
+          });
+        } else if (act === "silence") {
           entry.silent = true;
           entry.salience = { reasons: ["you chose silence"] };
           renderChat();
@@ -350,7 +461,7 @@
       .map(function (entry) {
         var cand = entry.candidates[entry.pick % entry.candidates.length];
         return { entry: entry, archetype: cand.archetype,
-                 svg: render.buildSvg(cand.archetype, entry.slotText) };
+                 svg: entrySvg(entry) };
       });
   }
 
@@ -392,27 +503,45 @@
   }
 
   function exportStoryboardHtml() {
-    var stamp = new Date().toISOString();
+    var sides = speakerSides();
     var body = chatAssigned.map(function (entry) {
-      var head = "<h2>" + esc(entry.beat.speaker) + "</h2><p>" +
-        esc(entry.beat.text) + "</p>";
-      if (entry.silent) return "<section>" + head +
-        "<p><em>— silence —</em></p></section>";
+      var side = sides[entry.beat.speaker] ? "right" : "left";
+      var initial = (entry.beat.speaker || "?").trim().charAt(0)
+        .toUpperCase() || "?";
+      var head = '<div class="head"><span class="avatar">' +
+        esc(initial) + '</span><strong>' + esc(entry.beat.speaker) +
+        "</strong></div>";
+      if (entry.silent) {
+        return '<article class="msg ' + side + '">' + head +
+          '<div class="bubble text">' + esc(entry.beat.text) +
+          "</div><p class=\"silence\">— silence — " +
+          esc(entry.salience.reasons.join("; ")) + "</p></article>";
+      }
       var cand = entry.candidates[entry.pick % entry.candidates.length];
-      return "<section>" + head +
-        render.buildSvg(cand.archetype, entry.slotText) +
-        "<p>" + esc(cand.archetype.name || cand.archetype.id) + " · " +
-        esc(cand.why.join("; ")) + "</p></section>";
+      return '<article class="msg ' + side + '">' + head +
+        '<div class="bubble">' + entrySvg(entry) + "</div>" +
+        (entry.showOriginal
+          ? '<p class="said">' + esc(entry.beat.text) + "</p>" : "") +
+        '<p class="meta">' + esc(cand.archetype.name || cand.archetype.id) +
+        " · " + esc(cand.why.join("; ")) + "</p></article>";
     }).join("\n");
     var html = "<!doctype html><html lang=\"en\"><head><meta charset=" +
       "\"utf-8\"><meta name=\"viewport\" content=\"width=device-width," +
       "initial-scale=1\"><title>reaction storyboard</title><style>" +
       "body{font-family:system-ui,sans-serif;background:#101418;" +
       "color:#e8edf2;max-width:640px;margin:0 auto;padding:20px}" +
-      "svg{width:100%;height:auto;border-radius:12px}" +
-      "section{margin:28px 0}</style></head><body>" +
-      "<h1>reaction storyboard</h1><p>generated " + stamp +
-      " by reaction-prosthesis</p>" + body + "</body></html>";
+      ".msg{margin:18px 0;max-width:88%}.msg.right{margin-left:auto}" +
+      ".msg.right .head{flex-direction:row-reverse;text-align:right}" +
+      ".head{display:flex;gap:8px;align-items:center;margin-bottom:6px}" +
+      ".avatar{width:32px;height:32px;border-radius:50%;background:#1f2731;" +
+      "border:2px solid #2dd4bf;display:inline-flex;align-items:center;" +
+      "justify-content:center;font-weight:800}" +
+      ".bubble svg{width:100%;height:auto;border-radius:14px;display:block}" +
+      ".bubble.text{background:#1f2731;border:1px solid #2c3744;" +
+      "border-radius:14px;padding:12px}" +
+      ".said,.meta,.silence{color:#9fb0c0;font-size:.9rem}" +
+      "</style></head><body><h1>reaction storyboard</h1>" +
+      body + "</body></html>";
     download(new Blob([html], { type: "text/html" }),
       "reaction-storyboard.html");
     $("#chat-status").textContent = "storyboard html downloaded.";
@@ -783,6 +912,19 @@
       $("#live-status").textContent = "corrections forgotten.";
     });
     $("#chat-go").addEventListener("click", runChat);
+    $("#chat-input").addEventListener("input", parsePreview);
+    $("#chat-overlay").addEventListener("change", function () {
+      if (chatAssigned) renderChat();
+    });
+    $("#chat-show-original").addEventListener("change", function (e) {
+      chatShowOriginal = e.target.value === "show";
+      if (chatAssigned) {
+        chatAssigned.forEach(function (entry) {
+          entry.showOriginal = chatShowOriginal;
+        });
+        renderChat();
+      }
+    });
     $("#chat-sheet").addEventListener("click", exportContactSheet);
     $("#chat-html").addEventListener("click", exportStoryboardHtml);
 

@@ -30,25 +30,100 @@
 
   /* ---------- chat log parsing ---------- */
 
-  // "name: text" lines; plain lines = unknown speaker. timestamps like
-  // "[12:03] name: text" and "12:03 name: text" are tolerated.
+  // paste-a-conversation parsing (oz dec 23): name: text,
+  // [time] name: text, whatsapp "[12/23/26, 5:37:12 PM] name: text"
+  // and "12/23/26, 17:37 - name: text", discord "name — Today at
+  // 5:37 PM" headers with following lines, messenger-ish
+  // "name: text" with trailing times. system lines are skipped.
+  // plain lines with no recognized speaker anywhere fall back to
+  // alternating person 1 / person 2 (parse preview is editable).
+  var SYSTEM_LINE = /^(messages (and calls )?are end-to-end encrypted|.*\b(joined|left|added|removed|created the group|changed the subject)\b.*|this message was deleted|you deleted this message|<media omitted>|image omitted|sticker omitted)$/i;
+  function speakerOk(name) {
+    return name && name.length <= 40 && !/[.!?;,]/.test(name) &&
+      name.split(/\s+/).length <= 4;
+  }
   function parseLog(text) {
     var lines = String(text || "").split(/\r?\n/);
     var turns = [];
+    var headerSpeaker = null; // discord export header mode
     lines.forEach(function (raw) {
       var line = raw.trim();
       if (!line) return;
-      line = line.replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/, "")
-                 .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+/, "");
-      var m = line.match(/^([^:]{1,40}):\s+(.+)$/);
-      // a speaker name is short and has no sentence punctuation
-      if (m && !/[.!?;,]/.test(m[1]) && m[1].split(/\s+/).length <= 4) {
-        turns.push({ speaker: m[1].trim(), text: m[2].trim() });
+      if (SYSTEM_LINE.test(line)) return;
+      var m;
+      // whatsapp bracketed: [12/23/26, 5:37:12 PM] name: text
+      m = line.match(/^\[([^\]]+)\]\s*([^:]{1,40}):\s+(.+)$/);
+      if (m && speakerOk(m[2].trim())) {
+        headerSpeaker = null;
+        turns.push({ speaker: m[2].trim(), text: m[3].trim(),
+                     time: m[1].trim() });
+        return;
+      }
+      // whatsapp dashed: 12/23/26, 17:37 - name: text
+      m = line.match(/^(\d{1,2}\/\d{1,2}\/\d{2,4},?\s+[\d:apmAPM ]+?)\s+-\s+([^:]{1,40}):\s+(.+)$/);
+      if (m && speakerOk(m[2].trim())) {
+        headerSpeaker = null;
+        turns.push({ speaker: m[2].trim(), text: m[3].trim(),
+                     time: m[1].trim() });
+        return;
+      }
+      // discord header: name — Today at 5:37 PM / name — 12/23/2026
+      m = line.match(/^(.{1,40}?)\s+[—–-]\s+(today|yesterday|\d{1,2}\/\d{1,2}\/\d{2,4})\b.*$/i);
+      if (m && speakerOk(m[1].trim()) && !/:/.test(m[1])) {
+        headerSpeaker = m[1].trim();
+        return;
+      }
+      // [12:03] name: text / 12:03 name: text / name: text
+      var stripped = line
+        .replace(/^\[\d{1,2}:\d{2}(?::\d{2})?\s*(?:am|pm)?\]\s*/i, "")
+        .replace(/^\d{1,2}:\d{2}(?::\d{2})?\s+(?=[^:]{1,40}:)/, "");
+      m = stripped.match(/^([^:]{1,40}):\s+(.+)$/);
+      if (m && speakerOk(m[1].trim())) {
+        headerSpeaker = null;
+        turns.push({ speaker: m[1].trim(),
+                     text: m[2].trim().replace(/\s+\d{1,2}:\d{2}\s*(am|pm)$/i, "") });
+        return;
+      }
+      if (headerSpeaker) {
+        turns.push({ speaker: headerSpeaker, text: line });
+        return;
+      }
+      turns.push({ speaker: "unknown", text: line });
+    });
+    var known = turns.some(function (t) { return t.speaker !== "unknown"; });
+    if (!known && turns.length >= 2) {
+      turns.forEach(function (t, i) {
+        t.speaker = i % 2 === 0 ? "person 1" : "person 2";
+        t.guessedSpeaker = true;
+      });
+    }
+    return turns;
+  }
+
+  // a beat can be multiple images (oz dec 23): long or multi-part
+  // beats split into a sequence the sender sends, chunked on
+  // sentence boundaries, capped so it stays a sequence not a flood.
+  function splitBeatText(text, maxChars, maxParts) {
+    maxChars = maxChars || 150;
+    maxParts = maxParts || 4;
+    var t = String(text || "").trim();
+    var sentences = t.split(/(?<=[.!?…])\s+/).filter(Boolean);
+    if (t.length <= 190 && sentences.length < 4) return [t];
+    var parts = [], cur = "";
+    sentences.forEach(function (s) {
+      if (cur && (cur + " " + s).length > maxChars) {
+        parts.push(cur); cur = s;
       } else {
-        turns.push({ speaker: "unknown", text: line });
+        cur = cur ? cur + " " + s : s;
       }
     });
-    return turns;
+    if (cur) parts.push(cur);
+    if (parts.length > maxParts) {
+      var head = parts.slice(0, maxParts - 1);
+      head.push(parts.slice(maxParts - 1).join(" "));
+      parts = head;
+    }
+    return parts.length ? parts : [t];
   }
 
   // consecutive same-speaker turns merge into one beat.
@@ -175,6 +250,9 @@
       archetypeFamily: family,
       families: families,
       primaryFamily: primaryFamily,
+      // external-reference subtypes (tools/enrich): known variant
+      // of a family, cue-matched with provenance; optional.
+      subtypes: Array.isArray(raw.subtypes) ? raw.subtypes : [],
       description: desc ? (desc.description || null)
         : (typeof raw.description === "string"
            ? raw.description : null),
@@ -265,6 +343,21 @@
     })[0];
     if (famHit) {
       score += 3; why.push("family: " + famHit);
+    }
+    var subHit = (a.subtypes || []).filter(function (s) {
+      return s && s.subtype && s.subtype !== "variant-unknown" &&
+        context.indexOf(String(s.subtype).toLowerCase()) >= 0;
+    })[0];
+    if (subHit) {
+      score += 3;
+      why.push("subtype: " + subHit.subtype +
+               " (" + subHit.family + ")");
+    } else if (famHit) {
+      var famSub = (a.subtypes || []).filter(function (s) {
+        return s && s.family === famHit &&
+          s.subtype && s.subtype !== "variant-unknown";
+      })[0];
+      if (famSub) why.push("subtype: " + famSub.subtype);
     }
     var charHit = (a.characters || []).filter(function (n) {
       return n && context.indexOf(String(n).toLowerCase()) >= 0;
@@ -405,10 +498,25 @@
     var usedCount = {};       // archetypeId -> times assigned
     var lastUsedAt = {};      // archetypeId -> beat index
     var speakerArchetypes = {}; // speaker -> {archetypeId: count}
+    var speakerRegisters = {};  // speaker -> {register: count}
     var phraseToArchetype = {}; // distinctive phrase -> archetypeId
 
-    return beats.map(function (beat) {
+    // expand long/multi-part beats into an image sequence
+    var expanded = [];
+    beats.forEach(function (beat) {
+      var parts = opts.noSplit ? [beat.text] : splitBeatText(beat.text);
+      parts.forEach(function (part, pi) {
+        expanded.push({
+          speaker: beat.speaker, texts: [part], text: part,
+          index: expanded.length, part: pi, partCount: parts.length,
+          beatIndex: beat.index != null ? beat.index : expanded.length
+        });
+      });
+    });
+
+    return expanded.map(function (beat) {
       var sal = salience(beat, catalog);
+      if (beat.partCount > 1) sal.silent = false;
       if (sal.silent && !opts.forceAll) {
         return { beat: beat, silent: true, salience: sal,
                  candidates: [], chosen: null };
@@ -420,7 +528,10 @@
       });
 
       var ranked = rankCandidates(catalog,
-        { context: beat.text, register: opts.register }, corrections)
+        { context: beat.text, register: opts.register,
+          semantic: opts.semanticByBeat
+            ? opts.semanticByBeat[beat.index] : undefined },
+        corrections)
         .map(function (r) {
           var score = r.score, why = r.why.slice();
           var id = r.archetype.id;
@@ -429,6 +540,24 @@
             score += 1.5;
             why.push("speaker consistency: " + beat.speaker +
                      " has used this before");
+          }
+          // register continuity: a speaker keeps their voice
+          var regs = speakerRegisters[beat.speaker] || {};
+          if (r.archetype.register && regs[r.archetype.register]) {
+            score += 1.25;
+            why.push("register continuity: " + beat.speaker +
+                     " runs " + r.archetype.register);
+          }
+          // template family (oz dec 23): images built to carry
+          // arbitrary text are first-class when the beat wants
+          // superimposed text, slot geometry respected by renderer.
+          var isTemplate = r.archetype.kind === "template" ||
+            (r.archetype.slots && r.archetype.slots.length > 0);
+          if (isTemplate && (opts.preferTemplates ||
+              beat.text.length >= 40)) {
+            score += opts.preferTemplates ? 3 : 1;
+            why.push("template: carries superimposed text in " +
+              (r.archetype.slots || []).length + " slot(s)");
           }
           var used = usedCount[id] || 0;
           if (used > 0) {
@@ -460,6 +589,13 @@
           speakerArchetypes[beat.speaker] || {};
         speakerArchetypes[beat.speaker][id] =
           (speakerArchetypes[beat.speaker][id] || 0) + 1;
+        if (chosen.archetype.register) {
+          speakerRegisters[beat.speaker] =
+            speakerRegisters[beat.speaker] || {};
+          var reg = chosen.archetype.register;
+          speakerRegisters[beat.speaker][reg] =
+            (speakerRegisters[beat.speaker][reg] || 0) + 1;
+        }
         phrases.forEach(function (p) { phraseToArchetype[p] = id; });
       }
       return { beat: beat, silent: false, salience: sal,
@@ -552,6 +688,7 @@
   var api = {
     FUNCTIONS: FUNCTIONS, REGISTERS: REGISTERS, TARGETS: TARGETS,
     tokenize: tokenize, parseLog: parseLog, groupBeats: groupBeats,
+    splitBeatText: splitBeatText,
     salience: salience, scoreArchetype: scoreArchetype,
     rankCandidates: rankCandidates, extractPhrase: extractPhrase,
     fillSlots: fillSlots, assignBeats: assignBeats,

@@ -21,10 +21,15 @@ spec: [docs/spec.md](docs/spec.md).
 - **live moment** — describe or paste the moment; three candidates,
   reasons showing; edit the text slots, swap candidates, copy or
   download the rendered png.
-- **chat log** — paste a conversation; it is split into beats and
-  each beat gets a reaction (or deliberate silence below a
-  threshold). swap any beat through its candidates; export the
-  storyboard as an image or html.
+- **chat log** — paste a conversation (name: text, whatsapp,
+  discord, or plain alternating lines; parse preview is editable)
+  and each beat is replaced by an image the sender sends, rendered
+  as a chat thread. long beats split into an image sequence;
+  superimposed text (impact, clean caption, or template slots
+  filled with the beat text) is toggleable per beat; silence stays
+  text-only with its reason. swap any beat through its candidates;
+  export contact sheet png, chat-shaped storyboard html, or
+  per-beat pngs.
 - **import collection** — drop your own reaction images in; they
   stay on the device in indexeddb (downscaled, duplicates skipped),
   join the scoring pool, and replace the abstract seed panels.

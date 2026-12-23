@@ -223,3 +223,79 @@ test("renderer: xml escaping in slot text", () => {
   assert.ok(!svg.includes("<script>"));
   assert.ok(svg.includes("&lt;script&gt;"));
 });
+
+test("parser: whatsapp, discord, alternating plain lines", () => {
+  const wa = core.parseLog([
+    "[12/23/26, 5:37:12 PM] oz: the deploy is on fire again",
+    "12/23/26, 17:38 - tacitus: this is fine, probably",
+    "Messages are end-to-end encrypted"
+  ].join("\n"));
+  assert.strictEqual(wa.length, 2);
+  assert.strictEqual(wa[0].speaker, "oz");
+  assert.strictEqual(wa[1].speaker, "tacitus");
+  const discord = core.parseLog([
+    "oz — Today at 5:37 PM",
+    "the deploy is on fire again",
+    "tacitus — Today at 5:38 PM",
+    "this is fine"
+  ].join("\n"));
+  assert.deepStrictEqual(discord.map(t => t.speaker),
+    ["oz", "tacitus"]);
+  const plain = core.parseLog("you up?\nyeah, what's wrong\n"
+    + "everything is on fire");
+  assert.deepStrictEqual(plain.map(t => t.speaker),
+    ["person 1", "person 2", "person 1"]);
+});
+
+test("demo fixture: paste conversation, beats replaced, long beat splits", () => {
+  const demo = [
+    "oz: the deploy is on fire again and production is burning!!",
+    "tacitus: this is fine. probably. maybe. we have backups, "
+      + "we have logs, we have a rollback plan, and honestly the "
+      + "fire is mostly decorative at this point in the incident.",
+    "oz: ok",
+    "tacitus: wow, the rollback actually worked, amazing!"
+  ].join("\n");
+  const beats = core.groupBeats(core.parseLog(demo));
+  const assigned = core.assignBeats(beats, catalog, {});
+  assert.ok(assigned.length > beats.length,
+    "long beat became a sequence: " + assigned.length);
+  const parts = assigned.filter(e => e.beat.partCount > 1);
+  assert.ok(parts.length >= 2);
+  assert.ok(parts.every(e => !e.silent && e.chosen));
+  assert.ok(assigned.some(e => e.silent), "ok stays silent");
+  for (const e of assigned.filter(x => !x.silent)) {
+    assert.ok(e.candidates.length >= 3);
+    assert.ok(e.candidates[0].why.length >= 0);
+  }
+});
+
+test("splitBeatText: short stays one, long chunks on sentences", () => {
+  assert.deepStrictEqual(core.splitBeatText("short one."), ["short one."]);
+  const long = Array(8).fill(
+    "this sentence is here to make the beat genuinely long.").join(" ");
+  const parts = core.splitBeatText(long);
+  assert.ok(parts.length >= 2 && parts.length <= 4);
+});
+
+test("renderer: superimposed impact and clean overlay composite", () => {
+  const a = catalog.find(x => x.id === "burning-room-calm");
+  const impact = render.buildSvg(a, {},
+    { overlayText: "the deploy is on fire", overlayStyle: "impact" });
+  assert.ok(impact.includes("THE DEPLOY IS ON FIRE"));
+  assert.ok(impact.includes('paint-order="stroke"'));
+  const clean = render.buildSvg(a, {},
+    { overlayText: "the deploy is on fire", overlayStyle: "clean" });
+  assert.ok(clean.includes("the deploy is on fire"));
+  assert.ok(clean.includes("rgba(0,0,0,0.72)"));
+});
+
+test("assignment: template candidates boosted for text-carrying beats", () => {
+  const beats = core.groupBeats(core.parseLog(
+    "oz: this exact sentence needs to live on the image itself please"));
+  const assigned = core.assignBeats(beats, catalog, {},
+    { preferTemplates: true });
+  assert.ok(assigned[0].candidates[0].why
+    .some(w => w.includes("template:")),
+    assigned[0].candidates[0].why.join(" | "));
+});

@@ -95,8 +95,42 @@
               w: w - 80, h: h * 0.26, size: 50, default: "{text}" }];
   }
 
+  // superimposed beat text (oz dec 23): impact-style or clean
+  // caption, composited into the image. bottom band with scrim +
+  // outline so legibility never rides on color alone, and the
+  // center (faces/detail) stays uncovered where avoidable.
+  function overlaySvg(text, style, w, h) {
+    if (!text) return "";
+    var bandH = h * 0.30, bandY = h - bandH;
+    var box = { w: w - 80, h: bandH - 36 };
+    var shown = style === "impact"
+      ? String(text).toUpperCase() : String(text);
+    var fit = core.fitText(shown, box, style === "impact" ? 54 : 40);
+    var lineH = fit.size * 1.15;
+    var totalH = fit.lines.length * lineH;
+    var startY = bandY + (bandH - totalH) / 2 + fit.size * 0.82;
+    var tspans = fit.lines.map(function (line, i) {
+      return '<tspan x="' + (w / 2) + '" y="' +
+        (startY + i * lineH) + '">' + esc(line) + "</tspan>";
+    }).join("");
+    var scrim = style === "clean"
+      ? '<rect x="24" y="' + (bandY + 10) + '" width="' + (w - 48) +
+        '" height="' + (bandH - 20) + '" rx="18" ' +
+        'fill="rgba(0,0,0,0.72)"/>'
+      : '<rect x="0" y="' + bandY + '" width="' + w + '" height="' +
+        bandH + '" fill="rgba(0,0,0,0.38)"/>';
+    return scrim + '<text font-family="' + FONT +
+      '" font-size="' + fit.size + '" font-weight="' +
+      (style === "impact" ? "900" : "700") +
+      '" fill="#ffffff" stroke="rgba(0,0,0,0.9)" stroke-width="' +
+      Math.max(3, fit.size / 8) +
+      '" paint-order="stroke" stroke-linejoin="round" ' +
+      'text-anchor="middle">' + tspans + "</text>";
+  }
+
   // archetype + slotText {role: text} -> standalone svg string.
   // imported archetypes carry imageHref (data url) as background.
+  // opts.overlayText + opts.overlayStyle composite beat text on top.
   function buildSvg(a, slotText, opts) {
     opts = opts || {};
     var w = a.w || 800, h = a.h || 800;
@@ -109,6 +143,10 @@
     (a.slots || []).forEach(function (s) {
       body += slotSvg(s, (slotText || {})[s.role]);
     });
+    if (opts.overlayText) {
+      body += overlaySvg(opts.overlayText,
+        opts.overlayStyle || "impact", w, h);
+    }
     if (opts.watermark !== false) {
       body += '<text x="' + (w - 16) + '" y="' + (h - 14) +
         '" font-family="' + FONT + '" font-size="20" font-weight="600" ' +

@@ -355,3 +355,23 @@ path carries it — agnostic principle, degrade per signal, seed
 always works. evaluation: 30 context prompts, top-3 relevance
 judged against descriptions, new retrieval vs pre-label heuristic
 baseline (`tools/retrieve eval`).
+
+
+## slice: paste-and-replace chat mode (oz, 2026-12-23)
+
+paste a conversation and each beat is replaced by an image the
+sender sends, thread-shaped: avatar initial + speaker, image in
+place of text, original toggleable per beat and globally, silence
+text-only with reason, force/swap through candidates with why-this.
+parsers: name: text, [time] name: text, whatsapp bracketed/dashed,
+discord headers, plain alternating lines fallback; parse preview
+editable before generation. a beat can be multiple images: long or
+multi-part beats split on sentence boundaries into a sequence.
+superimposed text composited into exports: impact-style, clean
+caption, or template-family slots filled with arbitrary beat text
+(template candidates first-class for text-carrying beats, slot
+geometry respected); bottom-band scrim + outline, legibility never
+color alone, center detail uncovered where avoidable. retrieval:
+labels/situations + description scoring, semantic when an endpoint
+is reachable; speaker consistency, register continuity, repetition
+penalty and deliberate callbacks retained.
