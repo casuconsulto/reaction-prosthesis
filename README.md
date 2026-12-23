@@ -78,6 +78,33 @@ classification, family, or image degrades scoring per signal
 instead of failing — and a catalog can refresh mid-session
 without losing corrections or imported images.
 
+## description-first pipeline
+
+```
+tools/describe pilot    --collection ~/workspace/reaction-prosthesis-collection
+tools/describe describe --collection ~/workspace/reaction-prosthesis-collection --model gemini-3.1-flash-lite
+tools/describe schema   --collection ~/workspace/reaction-prosthesis-collection
+tools/describe extract  --collection ~/workspace/reaction-prosthesis-collection
+tools/describe derive   --collection ~/workspace/reaction-prosthesis-collection
+tools/describe pattern  --collection ~/workspace/reaction-prosthesis-collection
+tools/describe merge    --collection ~/workspace/reaction-prosthesis-collection
+tools/describe groups   --collection ~/workspace/reaction-prosthesis-collection
+tools/describe digest   --collection ~/workspace/reaction-prosthesis-collection
+```
+
+perception and taxonomy are separate. stage 1 describes each
+canonical image in detail with no categories at all — descriptions
+are the durable asset, one json per image, resumable, parallel
+across the gemini key pool (one image per key per round). stage 2
+works on description text only: schema discovery from a sample,
+field extraction over all descriptions, a global pattern parse
+over the corpus (size measured first), and multi-membership
+families across kinds (character, format, aesthetic, source...)
+derived from the extracted fields. taxonomy is cheap and redoable
+without touching images again; primary family still dedupes
+candidates. `descriptions-digest.md` in the collection dir is the
+human-readable corpus summary.
+
 ## run
 
 any static server over this directory:
@@ -134,6 +161,7 @@ conclusion.
 - `tools/ingest` — bulk collection ingest (above).
 - `tools/classify` — batched montage classification (above).
 - `tools/group` — per-image identity, family verification, merge.
+- `tools/describe` — description-first pipeline (stage 1 descriptions, stage 2 taxonomy).
 - `tools/corrections` — ratify/groups capture pages + apply.
 - `server/dev-server.py` — tiny static dev server.
 - `scripts/` — static-fallback builder, catalog/asset generators.
