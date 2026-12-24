@@ -250,5 +250,6 @@ conclusion.
 - v1, experimental: the seed panels are abstract stand-ins by
   design — the tool is about choosing the right reaction shape,
   and your imported collection supplies the actual images.
-- deploys go through casu on its dev channel only; promotion is the
-  maintainer's explicit call.
+- deploys go through casu/driver: canonical
+  reaction-prosthesis.casuconsulto.click (service channel, static)
+  and dev reaction-prosthesis.dev.casuconsulto.click.
