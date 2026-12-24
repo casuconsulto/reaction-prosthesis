@@ -61,18 +61,28 @@ class EnrichTest(unittest.TestCase):
                     {"name": "swole doge",
                      "match_cues": ["giant biceps"]}],
                 "references": ["https://example.invalid/doge"]}]}
+            # nim verdict overrides a gemini unknown, additive only
+            (c / "subtype-matches.json").write_text(json.dumps(
+                {"doge": {"b": {"subtype": "variant-unknown",
+                                "confidence": 0.9,
+                                "model": "gemini-x"}}}))
+            (c / "subtype-matches-nim.json").write_text(json.dumps(
+                {"doge": {"b": {"subtype": "buff doge",
+                                "confidence": 0.8,
+                                "model": "nim-x",
+                                "provenance": "nim-model-match"}}}))
             data_path = c / "data.json"
             data_path.write_text(json.dumps(data))
             report = enrich.apply_enrichment(
                 c, data_path, log=lambda *a: None)
-            self.assertEqual(report["members_matched_to_subtype"], 1)
-            self.assertEqual(report["members_variant_unknown"], 1)
+            self.assertEqual(report["members_matched_to_subtype"], 2)
+            self.assertEqual(report["members_variant_unknown"], 0)
             self.assertEqual(len(report["wishlist"]), 1)
             self.assertEqual(report["wishlist"][0]["variant"],
                              "swole doge")
             fams = json.loads((c / "families.json").read_text())
             fam = fams["families"][0]
-            self.assertEqual(fam["variants"][0]["member_ids"], ["a"])
+            self.assertEqual(fam["variants"][0]["member_ids"], ["a", "b"])
             self.assertEqual(fam["origin"]["year"], 2010)
             cat = json.loads(
                 (c / "classified-catalog.json").read_text())
@@ -80,7 +90,10 @@ class EnrichTest(unittest.TestCase):
             self.assertEqual(by_id["a"]["subtypes"][0]["subtype"],
                              "buff doge")
             self.assertEqual(by_id["b"]["subtypes"][0]["subtype"],
-                             "variant-unknown")
+                             "buff doge")
+            self.assertEqual(
+                by_id["b"]["subtypes"][0]["provenance"]["via"],
+                "nim-model-match")
             # non-canonical inherits canonical subtype
             self.assertEqual(by_id["a2"]["subtypes"][0]["subtype"],
                              "buff doge")

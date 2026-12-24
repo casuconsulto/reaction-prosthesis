@@ -13,6 +13,7 @@ import argparse
 import collections
 import json
 import re
+import subprocess
 import threading
 import time
 import unicodedata
@@ -343,6 +344,152 @@ def match_pass(collection, data_path=DEFAULT_DATA,
     return matches
 
 
+# ---- nvidia nim text-only matching (oz dec 23 18:03) ----
+# regular chat llm over description text; no vision, no embeddings.
+# probed live dec 23: ultra 404 not-found-for-account, qwen4 timeout,
+# nemotron-3-nano-omni answers ~2s, lightning works slower.
+NIM_DEFAULT_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+NIM_KEYS = Path.home() / ".config" / "casu" / "nvidia-keys.txt"
+
+
+def nim_chat(prompt, model=NIM_DEFAULT_MODEL, timeout=180):
+    keys = [l.strip().split()[-1] for l in
+            NIM_KEYS.read_text().splitlines()
+            if l.strip() and not l.startswith("#")]
+    body = json.dumps({
+        "model": model, "temperature": 0, "max_tokens": 8000,
+        "messages": [{"role": "user", "content": prompt}]})
+    last = None
+    for key in keys:
+        proc = subprocess.run(
+            ["curl", "-sS", "-m", str(timeout), "-K", "-",
+             "https://integrate.api.nvidia.com/v1/chat/completions",
+             "-H", "Content-Type: application/json", "-d", body],
+            input=f'header = "Authorization: Bearer {key}"\n',
+            capture_output=True, text=True)
+        try:
+            doc = json.loads(proc.stdout)
+            content = doc["choices"][0]["message"].get("content")
+            if content:
+                return content
+            last = "empty content"
+        except Exception:
+            last = (proc.stdout or proc.stderr)[:160]
+    raise RuntimeError(f"nim chat failed: {last}")
+
+
+def nim_match_pass(collection, data_path=DEFAULT_DATA,
+                   model=NIM_DEFAULT_MODEL, batch=25, limit=None,
+                   include_known=False,
+                   out_name="subtype-matches-nim.json", log=print):
+    """second-opinion match over variant-unknowns only, additive.
+
+    existing matched subtypes are never overwritten; nim verdicts
+    land in their own file and apply merges them over unknowns.
+    resumable: ids already in the nim file are skipped.
+    """
+    collection = Path(collection)
+    data = load_json(data_path, {})
+    records = {r["family"]: r for r in data.get("families", [])}
+    fams = {f["family"]: f for f in load_json(
+        collection / "families.json", {}).get("families", [])}
+    catalog = load_json(collection / "classified-catalog.json", {})
+    by_id = {a["id"]: a for a in catalog.get("archetypes", [])}
+    existing = load_json(collection / "subtype-matches.json", {})
+    out_path = collection / out_name
+    matches = load_json(out_path, {})
+    jobs, queued = [], 0
+    for name, rec in records.items():
+        fam = fams.get(name)
+        if not fam:
+            continue
+        have = matches.get(name, {})
+        todo = []
+        for m in fam.get("members") or []:
+            if m in have:
+                continue
+            prior = (existing.get(name) or {}).get(m)
+            if (prior and prior.get("subtype") != "variant-unknown"
+                    and not include_known):
+                continue
+            todo.append(m)
+        if limit is not None:
+            todo = todo[:max(0, limit - queued)]
+        queued += len(todo)
+        for i in range(0, len(todo), batch):
+            jobs.append((name, rec, todo[i:i + batch]))
+    log(f"nim match: {queued} members, {len(jobs)} batches, "
+        f"model {model}", flush=True)
+    lock = threading.Lock()
+    done = [0]
+
+    def work(job):
+        name, rec, chunk = job
+        variant_lines = "\n".join(
+            f"- {v['name']}: {v.get('description', '')} "
+            f"cues: {', '.join(v.get('match_cues') or [])}"
+            for v in rec.get("variants") or [])
+        items = []
+        for mid in chunk:
+            entry = by_id.get(mid, {"id": mid})
+            desc = load_json(collection / "descriptions" /
+                             (mid + ".json"), {}) or {}
+            items.append(
+                f"ID {mid}\nname: {entry.get('name')}\n"
+                f"{(desc.get('description') or '')[:900]}\n"
+                f"visible_text: {(desc.get('visible_text') or '')[:200]}\n"
+                f"characters: {', '.join(desc.get('characters') or [])}")
+        prompt = (MATCH_PROMPT % (name, rec.get("canonical_name"),
+                                  variant_lines)
+                  + "\nIMAGES:\n" + "\n\n".join(items))
+        valid = {v["name"] for v in rec.get("variants") or []}
+        last = None
+        for attempt in range(3):
+            try:
+                obj = describe.parse_json_obj(
+                    nim_chat(prompt, model)) or {}
+                got = {}
+                for mid in chunk:
+                    rec_m = obj.get(mid)
+                    if not isinstance(rec_m, dict):
+                        continue
+                    sub = rec_m.get("subtype")
+                    if sub != "variant-unknown" and sub not in valid:
+                        continue
+                    try:
+                        conf = round(max(0.0, min(
+                            1.0, float(rec_m.get("confidence", 0.5)))), 2)
+                    except Exception:
+                        conf = 0.5
+                    got[mid] = {
+                        "subtype": sub, "confidence": conf,
+                        "model": model,
+                        "provenance": "nim-model-match",
+                        "date": datetime.now(timezone.utc).isoformat()}
+                if not got:
+                    raise RuntimeError("no parseable verdicts")
+                with lock:
+                    matches.setdefault(name, {}).update(got)
+                    out_path.write_text(json.dumps(matches, indent=1))
+                    done[0] += len(got)
+                    log(f"nim {name} batch got {len(got)}/"
+                        f"{len(chunk)} total {done[0]}", flush=True)
+                return len(got)
+            except Exception as e:
+                last = e
+                time.sleep(10 * (attempt + 1))
+        log(f"nim FAIL {name}: {str(last)[:140]}", flush=True)
+        return 0
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(work, jobs))
+    total = sum(len(v) for v in matches.values())
+    known = sum(1 for v in matches.values() for m in v.values()
+                if m["subtype"] != "variant-unknown")
+    log(f"nim match done: {known}/{total} matched to known subtype")
+    return matches
+
+
 def apply_enrichment(collection, data_path=DEFAULT_DATA, log=print):
     collection = Path(collection)
     data = load_json(data_path, {})
@@ -357,6 +504,8 @@ def apply_enrichment(collection, data_path=DEFAULT_DATA, log=print):
 
     model_matches = load_json(
         collection / "subtype-matches.json", {})
+    nim_matches = load_json(
+        collection / "subtype-matches-nim.json", {})
     # subtype assignments per canonical id
     assignments = collections.defaultdict(list)
     wishlist, coverage = [], {}
@@ -373,6 +522,10 @@ def apply_enrichment(collection, data_path=DEFAULT_DATA, log=print):
             if not entry:
                 continue
             mm = (model_matches.get(fam["family"]) or {}).get(mid)
+            nm = (nim_matches.get(fam["family"]) or {}).get(mid)
+            if (not mm or mm.get("subtype") == "variant-unknown") \
+                    and nm and nm.get("subtype") != "variant-unknown":
+                mm = nm
             if mm and mm.get("subtype") != "variant-unknown":
                 variant_members[mm["subtype"]].append(mid)
                 assignments[mid].append({
@@ -380,7 +533,7 @@ def apply_enrichment(collection, data_path=DEFAULT_DATA, log=print):
                     "subtype": mm["subtype"],
                     "confidence": mm.get("confidence"),
                     "provenance": {
-                        "via": "kym-informed-model-match",
+                        "via": mm.get("provenance") or "kym-informed-model-match",
                         "model": mm.get("model"),
                         "references": rec.get("references") or [],
                         "date": mm.get("date") or now}})
@@ -394,7 +547,7 @@ def apply_enrichment(collection, data_path=DEFAULT_DATA, log=print):
                     "subtype": "variant-unknown",
                     "confidence": mm.get("confidence"),
                     "provenance": {
-                        "via": "kym-informed-model-match",
+                        "via": mm.get("provenance") or "kym-informed-model-match",
                         "model": mm.get("model"),
                         "references": rec.get("references") or [],
                         "date": mm.get("date") or now}})
@@ -605,9 +758,22 @@ def main():
     p.add_argument("--data", default=str(DEFAULT_DATA))
     p.add_argument("--model", default="gemini-3.1-flash-lite")
     p.add_argument("--batch", type=int, default=25)
+    p.add_argument("--provider", choices=["gemini", "nim"],
+                   default="gemini")
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--include-known", action="store_true")
+    p.add_argument("--out", default="subtype-matches-nim.json")
     args = ap.parse_args()
     if args.cmd == "apply":
         apply_enrichment(args.collection, args.data)
+    elif args.cmd == "match" and args.provider == "nim":
+        nim_match_pass(
+            args.collection, args.data,
+            model=(NIM_DEFAULT_MODEL
+                   if args.model == "gemini-3.1-flash-lite"
+                   else args.model),
+            batch=args.batch, limit=args.limit,
+            include_known=args.include_known, out_name=args.out)
     elif args.cmd == "match":
         match_pass(args.collection, args.data, model=args.model,
                    batch=args.batch)

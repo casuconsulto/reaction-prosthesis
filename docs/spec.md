@@ -391,7 +391,12 @@ variants/subtypes with match cues, typical function/register,
 related families, reference urls; no copied text/images).
 `tools/enrich match` model-matches members to known subtypes from
 description text (batch, resumable, provenance + confidence;
-generic character presence is not enough); `tools/enrich apply`
+generic character presence is not enough). `--provider nim` runs a
+second-opinion pass over variant-unknowns only with a regular
+nvidia nim chat llm (text only, no vision/embeddings; oz dec 23
+18:03), additive into `subtype-matches-nim.json`, provenance
+`nim-model-match`; existing matches are never overwritten, and
+apply merges nim verdicts over unknowns only. `tools/enrich apply`
 falls back to cue matching only where no model verdict exists,
 labels unmatched members `variant-unknown` rather than forcing,
 writes enriched family records (origin, variants[] with member
