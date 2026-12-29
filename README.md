@@ -125,7 +125,6 @@ pairs that might be synonyms but aren't obviously so land in
 `synonym-ambiguities.json` for human ratification instead of being
 silently merged.
 
-
 ## contextual retrieval
 
 ```
@@ -253,3 +252,11 @@ conclusion.
 - deploys go through casu/driver: canonical
   reaction-prosthesis.casuconsulto.click (service channel, static)
   and dev reaction-prosthesis.dev.casuconsulto.click.
+
+## glossary
+
+| term | meaning |
+|---|---|
+| casuconsulto | the org that owns these projects (and its domain) |
+| registry | the list of projects and their deploy manifests |
+| oz | the maintainer |
