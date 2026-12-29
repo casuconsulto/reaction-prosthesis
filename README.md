@@ -42,7 +42,7 @@ spec: [docs/spec.md](docs/spec.md).
 ## classification (the tagging pass)
 
 ```
-tools/classify --collection ~/workspace/reaction-prosthesis-collection \
+tools/classify --collection ./collection \
     --grid 6 --gap 10
 ```
 
@@ -59,12 +59,12 @@ per batch. merge writes suggested labels into `catalog-stubs.json`
 ## archetype families + correction capture
 
 ```
-tools/group identity --collection ~/workspace/reaction-prosthesis-collection --route gemini-pool
-tools/group verify   --collection ~/workspace/reaction-prosthesis-collection
-tools/group merge    --collection ~/workspace/reaction-prosthesis-collection
-tools/corrections ratify-page --collection ~/workspace/reaction-prosthesis-collection
-tools/corrections groups-page --collection ~/workspace/reaction-prosthesis-collection
-tools/corrections apply --collection ~/workspace/reaction-prosthesis-collection --file corrections.json
+tools/group identity --collection ./collection --route gemini-pool
+tools/group verify   --collection ./collection
+tools/group merge    --collection ./collection
+tools/corrections ratify-page --collection ./collection
+tools/corrections groups-page --collection ./collection
+tools/corrections apply --collection ./collection --file corrections.json
 ```
 
 identity is per-image (full derivative, character/format/salient
@@ -88,15 +88,15 @@ without losing corrections or imported images.
 ## description-first pipeline
 
 ```
-tools/describe pilot    --collection ~/workspace/reaction-prosthesis-collection
-tools/describe describe --collection ~/workspace/reaction-prosthesis-collection --model gemini-3.1-flash-lite
-tools/describe schema   --collection ~/workspace/reaction-prosthesis-collection
-tools/describe extract  --collection ~/workspace/reaction-prosthesis-collection
-tools/describe derive   --collection ~/workspace/reaction-prosthesis-collection
-tools/describe pattern  --collection ~/workspace/reaction-prosthesis-collection
-tools/describe merge    --collection ~/workspace/reaction-prosthesis-collection
-tools/describe groups   --collection ~/workspace/reaction-prosthesis-collection
-tools/describe digest   --collection ~/workspace/reaction-prosthesis-collection
+tools/describe pilot    --collection ./collection
+tools/describe describe --collection ./collection --model gemini-3.1-flash-lite
+tools/describe schema   --collection ./collection
+tools/describe extract  --collection ./collection
+tools/describe derive   --collection ./collection
+tools/describe pattern  --collection ./collection
+tools/describe merge    --collection ./collection
+tools/describe groups   --collection ./collection
+tools/describe digest   --collection ./collection
 ```
 
 perception and taxonomy are separate. stage 1 describes each
@@ -128,10 +128,10 @@ silently merged.
 ## contextual retrieval
 
 ```
-tools/retrieve label --collection ~/workspace/reaction-prosthesis-collection
-tools/retrieve merge --collection ~/workspace/reaction-prosthesis-collection
-tools/retrieve embed --collection ~/workspace/reaction-prosthesis-collection
-tools/retrieve query --collection ~/workspace/reaction-prosthesis-collection "he is lying to my face"
+tools/retrieve label --collection ./collection
+tools/retrieve merge --collection ./collection
+tools/retrieve embed --collection ./collection
+tools/retrieve query --collection ./collection "he is lying to my face"
 ```
 
 retrieval labels derived from description text only (no new vision
@@ -148,8 +148,8 @@ scores when an index is reachable, degrading per signal otherwise.
 ## family enrichment + template family
 
 ```
-tools/enrich match --collection ~/workspace/reaction-prosthesis-collection
-tools/enrich apply --collection ~/workspace/reaction-prosthesis-collection
+tools/enrich match --collection ./collection
+tools/enrich apply --collection ./collection
 ```
 
 the top ~40 families carry curated external-reference records
